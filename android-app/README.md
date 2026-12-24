@@ -1,10 +1,10 @@
-# Zeus for Android
+# Sailor One for Android
 
 This is the first Android client shell for the existing OpenChat application. It does not replace the Laravel application or MCP bridge.
 
 ## Current scope
 
-- Native Android launcher and Zeus-branded connection screen.
+- Native Android launcher and Sailor One-branded connection screen.
 - Connects to a user-supplied private HTTPS OpenChat server.
 - Loads the existing responsive OpenChat dashboard in a locked-down WebView.
 - Uses the server's existing HTTP Basic dashboard authentication challenge.
@@ -23,11 +23,11 @@ Do not expose the Laravel development server or Docker ports directly to the pub
 
 ## Build
 
-The GitHub Actions workflow builds a debug APK when Android app files change. Download the `zeus-android-debug-apk` artifact from the successful workflow run. Debug APKs are for private testing and are not Play Store releases.
+The GitHub Actions workflow builds a debug APK when Android app files change. Download the `sailor-one-android-debug-apk` artifact from the successful workflow run. Debug APKs are for private testing and are not Play Store releases.
 
 ## Install
 
-Download the APK on Android, open it, allow installation from that source if Android prompts, then launch Zeus and enter the private HTTPS server address. Sign in when the dashboard authentication prompt appears.
+Download the APK on Android, open it, allow installation from that source if Android prompts, then launch Sailor One and enter the private HTTPS server address. Sign in when the dashboard authentication prompt appears.
 
 ## Current limitations
 
