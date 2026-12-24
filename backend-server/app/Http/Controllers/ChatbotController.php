@@ -142,9 +142,9 @@ class ChatbotController extends Controller
         $initialPrompt = $bot->getPromptMessage();
 
         // Remove null and empty values and empty arrays or objects from the history
-        $history = array_filter($history, function ($value) {
+        $history = array_values(array_filter($history, function ($value) {
             return !is_null($value) && $value !== '' && $value !== [] && $value !== (object) [];
-        });
+        }));
 
         // Call the API to send the message to the chatbot with a timeout of 5 seconds
         $response = Http::timeout(200)->post("http://llm-server:3000/api/chat", [
