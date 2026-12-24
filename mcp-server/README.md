@@ -7,8 +7,8 @@ A separate, authenticated Streamable HTTP MCP service for connecting one configu
 - `get_chatbot_info`: read-only lookup of the configured chatbot name.
 - `send_chat_message`: sends a message to that chatbot and returns its reply and source references.
 - The service is deliberately limited to one chatbot token. It does not list all chatbots or offer destructive management operations.
-- The bridge creates and reuses a browser-style chat cookie so OpenChat's existing chat endpoint can associate messages with a server-side chat session.
-- Recent conversation turns are replayed to the LLM as context; the bridge retains at most 40 history entries in process memory.
+- The bridge derives a stable, opaque session key from the configured bot token and MCP bearer secret. Laravel uses that key to scope persisted history to this chatbot and bridge session.
+- Conversation history is restored by Laravel from the existing `chat_histories` table when the bridge sends an empty context. The bridge itself does not retain a transcript in process memory.
 
 ## Requirements
 
@@ -51,10 +51,12 @@ Do not put either token in source control, browser code, screenshots, or support
 - `send_chat_message` is a write/action tool, not read-only.
 - Put the service behind HTTPS. Do not expose it directly over plain HTTP.
 - The legacy dashboard and chatbot-management routes are protected by HTTP Basic authentication. Configure `OPENCHAT_DASHBOARD_USER` and a strong `OPENCHAT_DASHBOARD_PASSWORD`; the public, token-addressed customer chat widget remains separate.
-- This bridge is a single-owner/single-operator integration, not a multi-tenant service. All requests using the same bearer secret access the same configured chatbot and share the bridge's in-memory browser chat session. Do not distribute the bearer secret to separate users or customers.
-- The bridge keeps its cookie and recent LLM context in process memory. A restart creates a new chat session and clears the in-memory context; the existing OpenChat database still records chat messages, but this bridge does not yet restore context from that database. Horizontal deployments need shared session storage before they can safely share one conversation.
+- This bridge is a single-owner/single-operator integration, not a multi-tenant service. All requests using the same bearer secret access the same configured chatbot and share one database-backed conversation. Do not distribute the bearer secret to separate users or customers.
+- The stable session key is derived from the bot token and bearer secret. Rotating either value starts a different conversation identity; keep both secrets protected.
+- Laravel restores only records matching both the configured chatbot ID and exact session ID, with a maximum of 40 recent history entries. Browser-widget requests continue to use their existing chatbot cookie session.
+- The database-backed history survives bridge process restarts. It does not provide per-customer or multi-operator isolation; that requires authenticated user/session identity and authorization before broader deployment.
 - Global chatbot listing, history search, rename, and delete are not exposed through MCP. Those capabilities require authenticated per-user ownership and authorization in the legacy app.
 
 ## Known limitations
 
-The bridge now sends up to 40 recent `Human:` / `Assistant:` history entries on each message so follow-up questions retain context during a running process. This history is held in memory and is shared by the one configured operator; it is not yet restored from the OpenChat database after a restart. Durable per-user conversation retrieval and multi-chatbot access remain deferred until the core app has per-user ownership and access control.
+The bridge sends an empty client history and relies on Laravel to restore up to 40 recent `Human:` / `Assistant:` entries from the existing database, scoped by chatbot and stable bridge session ID. This survives bridge restarts for the configured single operator. Multi-operator isolation, per-customer histories, and multi-chatbot access remain deferred until the core app has per-user ownership and access control.
