@@ -8,7 +8,7 @@ This is the first Android client shell for the existing OpenChat application. It
 - Connects to a user-supplied private HTTPS OpenChat server.
 - Loads the existing responsive OpenChat dashboard in a locked-down WebView.
 - Uses the server's existing HTTP Basic dashboard authentication challenge.
-- Keeps the dashboard password in memory only; it is not written to disk.
+- Stores dashboard credentials encrypted at rest with an AES-GCM key held by Android Keystore.
 - Blocks cleartext HTTP, mixed content, file access, and navigation to a different origin.
 
 ## Requirements
