@@ -11,7 +11,7 @@ class SendChatMessageRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'message' => 'required|string',
+            'message' => 'required|string|max:4000',
             'mode' => 'sometimes|string|in:assistant,pair_programmer',
             'history' => 'sometimes|array|max:40',
             'history.*' => 'string|max:10000',
