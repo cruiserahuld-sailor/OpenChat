@@ -2,16 +2,17 @@
 
 return [
     /*
-    |--------------------------------------------------------------------------
-    | OpenChat dashboard access
-    |--------------------------------------------------------------------------
+    |----------------------------------------------------------------------
+    | OpenChat dashboard and Sailor One access
+    |----------------------------------------------------------------------
     |
-    | The legacy dashboard is designed as a single-owner console. Configure
-    | these credentials in the deployment environment; never commit secrets.
-    |
+    | These credentials are supplied only through the deployment environment.
+    | Never commit actual secrets to source control.
     */
     'dashboard' => [
         'username' => env('OPENCHAT_DASHBOARD_USER', ''),
         'password' => env('OPENCHAT_DASHBOARD_PASSWORD', ''),
     ],
+
+    'execution_token' => env('SAILOR_ONE_EXECUTION_TOKEN', ''),
 ];
