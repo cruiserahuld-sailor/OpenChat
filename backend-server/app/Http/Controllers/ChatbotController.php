@@ -198,7 +198,7 @@ class ChatbotController extends Controller
 
         if (!is_null($sessionId)) {
             $history = new ChatHistory();
-            $history->setId(Uuid::uuid4());
+            $history->setId(Uuid::uuid7());
             $history->setChatbotId($bot->getId());
             $history->setFromUser();
             $history->setMessage($question);
@@ -206,7 +206,7 @@ class ChatbotController extends Controller
             $history->save();
 
             $history = new ChatHistory();
-            $history->setId(Uuid::uuid4());
+            $history->setId(Uuid::uuid7());
             $history->setChatbotId($bot->getId());
             $history->setFromBot();
             $history->setMessage($botResponse->getBotReply());
