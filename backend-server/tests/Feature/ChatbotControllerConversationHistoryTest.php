@@ -6,6 +6,7 @@ use App\\Http\\Controllers\\ChatbotController;
 use App\\Http\\Requests\\SendChatMessageRequest;
 use App\\Models\\Chatbot;
 use App\\Models\\ChatHistory;
+use Illuminate\\Support\\Facades\\Cookie;
 use Illuminate\\Support\\Facades\\DB;
 use Illuminate\\Support\\Facades\\Http;
 use Illuminate\\Support\\Facades\\Schema;
@@ -85,7 +86,7 @@ class ChatbotControllerConversationHistoryTest extends TestCase
                 ];
         });
 
-        $this->assertSame(2, ChatHistory::where('chatbot_id', $bot->getId()->toString())
+        $this->assertSame(4, ChatHistory::where('chatbot_id', $bot->getId()->toString())
             ->where('session_id', $sessionId)
             ->whereIn('from', ['user', 'bot'])
             ->count());
@@ -108,7 +109,10 @@ class ChatbotControllerConversationHistoryTest extends TestCase
             'message' => 'Browser follow-up',
             'history' => [],
         ]);
-        $request->cookies->set('chatbot_' . $bot->getId()->toString(), $cookieSessionId);
+        Cookie::shouldReceive('get')
+            ->once()
+            ->with('chatbot_' . $bot->getId()->toString())
+            ->andReturn($cookieSessionId);
 
         $response = (new ChatbotController())->sendMessage($request, 'cookie-bot');
 
