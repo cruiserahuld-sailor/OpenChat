@@ -54,3 +54,42 @@ test("uses the existing public chat routes and reuses the chatbot session cookie
     globalThis.fetch = originalFetch;
   }
 });
+
+test("limits replayed conversation context to the latest 40 entries", async () => {
+  const originalFetch = globalThis.fetch;
+  const requestBodies: Array<Record<string, unknown>> = [];
+  let replyNumber = 0;
+
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input);
+    if (init?.method === undefined && url.endsWith("/chat/demo-token")) {
+      return new Response("<html>chat</html>", {
+        status: 200,
+        headers: { "set-cookie": "chatbot_demo-id=session-123; Path=/; HttpOnly; SameSite=Lax" },
+      });
+    }
+    if (url.endsWith("/chat/demo-token/send-message")) {
+      requestBodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+      replyNumber += 1;
+      return new Response(JSON.stringify({ botReply: `reply-${replyNumber}`, sources: [] }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }
+    throw new Error("Unexpected OpenChat request: " + url);
+  }) as typeof fetch;
+
+  try {
+    const client = new OpenChatClient("https://openchat.example", "demo-token");
+    for (let index = 1; index <= 22; index += 1) {
+      await client.sendMessage(`message-${index}`);
+    }
+
+    const lastHistory = requestBodies[21].history as string[];
+    assert.equal(lastHistory.length, 40);
+    assert.equal(lastHistory[0], "Human: message-2");
+    assert.equal(lastHistory[39], "Assistant: reply-21");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
