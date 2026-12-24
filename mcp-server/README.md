@@ -1,28 +1,50 @@
-# OpenChat MCP bridge
+# Sailor One MCP service
 
-A separate, authenticated Streamable HTTP MCP service for connecting one configured OpenChat chatbot to an MCP client such as ChatGPT. It does not replace or modify the existing OpenChat dashboard and customer-facing chat UI.
+An authenticated Streamable HTTP MCP service for Sailor One's private, single-owner workspace. It preserves the original OpenChat chatbot and adds a separately configured execution API connection.
 
-## Current scope
+## Current tools
 
+OpenChat:
 - `get_chatbot_info`: read-only lookup of the configured chatbot name.
 - `send_chat_message`: sends a message to that chatbot and returns its reply and source references.
-- The service is deliberately limited to one chatbot token. It does not list all chatbots or offer destructive management operations.
-- The bridge derives a stable, opaque session key from the configured bot token and MCP bearer secret. Laravel uses that key to scope persisted history to this chatbot and bridge session.
-- Conversation history is restored by Laravel from the existing `chat_histories` table when the bridge sends an empty context. The bridge itself does not retain a transcript in process memory.
+
+Sailor One execution tools (enabled only when both execution environment variables are configured):
+- `list_cruise_job_leads`: read the private recruitment tracker.
+- `save_cruise_job_lead`: save or update a sourced job listing.
+- `request_application_pack`: create a pending approval request using candidate facts supplied by the owner.
+- `list_pending_sailor_actions`: inspect actions awaiting approval.
+- `approve_sailor_action`: execute the specifically identified action only after the owner explicitly approves it.
+- `reject_sailor_action`: reject a pending action at the owner's request.
+
+The first registered executor only prepares a cover-letter draft from the facts supplied in the request. It does not send email, submit an application, create accounts, spend money, or claim that an application was submitted. Job sources and application URLs must be HTTPS.
+
+## Backend configuration
+
+The Laravel backend stores job leads and action requests in its database. Apply the new migration during a future, explicitly approved deployment:
+
+```sh
+cd backend-server
+php artisan migrate
+```
+
+Set a unique random `SAILOR_ONE_EXECUTION_TOKEN` (at least 32 characters) in the backend environment. Set the same value as `SAILOR_EXECUTION_TOKEN` in the MCP service environment, and set `SAILOR_EXECUTION_BASE_URL` to the private Laravel HTTPS base URL. Do not reuse the MCP inbound bearer token for this backend credential.
+
+Execution tools remain disabled if these optional values are absent. Never commit real tokens.
 
 ## Requirements
 
 - Node.js 20 or later.
-- A running OpenChat instance with a valid chatbot token.
-- A reverse proxy or hosting platform that provides HTTPS for remote access.
+- A running OpenChat/Laravel instance with a valid chatbot token.
+- A reachable HTTPS hostname and reverse proxy for remote use.
+- A configured database for the Laravel job tracker.
+- Separate strong secrets for inbound MCP authentication and backend execution API authentication.
 
 ## Local setup
 
 1. Copy `.env.example` to `.env`.
-2. Set `OPENCHAT_BASE_URL` and `OPENCHAT_BOT_TOKEN`.
-3. Generate a long random secret for `MCP_BEARER_TOKEN` (at least 32 characters).
-4. Set `MCP_ALLOWED_HOSTS` to the hostname that will serve this MCP endpoint.
-5. Install and run:
+2. Set `OPENCHAT_BASE_URL`, `OPENCHAT_BOT_TOKEN`, `MCP_BEARER_TOKEN`, and `MCP_ALLOWED_HOSTS`.
+3. Configure the optional Sailor One execution variables only when the backend API and migration are available.
+4. Install and verify:
 
 ```sh
 npm install
@@ -33,30 +55,27 @@ npm start
 
 The MCP endpoint is `/mcp`; the health endpoint is `/healthz`.
 
-## ChatGPT connection
+## Approval policy
 
-After deploying behind HTTPS, add a custom MCP connection in ChatGPT's Apps & Connectors settings using:
-
-- Server URL: `https://YOUR-HOST/mcp`
-- Authentication: Bearer token
-- Secret: the value of `MCP_BEARER_TOKEN`
-
-Do not put either token in source control, browser code, screenshots, or support messages.
+- Reading the tracker and saving sourced leads are non-destructive workspace operations.
+- Creating an application pack creates a pending request only.
+- The owner must explicitly approve the identified action before the draft is generated.
+- The executor is allowlisted by action type; it does not execute arbitrary shell commands, arbitrary URLs, or model-generated code.
+- A completed application pack is still a draft. Sending, submitting, deleting, purchasing, or making commitments are not implemented and must never be inferred from draft generation.
+- Every action request records its status, input, approval timestamp, execution timestamp, and result in the backend database.
 
 ## Security notes
 
-- The bearer token is compared in constant time and is never logged.
-- Requests are rate-limited; host validation is enabled with an explicit hostname allowlist.
-- The OpenChat chatbot token stays server-side and only authorizes the single configured chatbot.
-- `send_chat_message` is a write/action tool, not read-only.
-- Put the service behind HTTPS. Do not expose it directly over plain HTTP.
-- The legacy dashboard and chatbot-management routes are protected by HTTP Basic authentication. Configure `OPENCHAT_DASHBOARD_USER` and a strong `OPENCHAT_DASHBOARD_PASSWORD`; the public, token-addressed customer chat widget remains separate.
-- This bridge is a single-owner/single-operator integration, not a multi-tenant service. All requests using the same bearer secret access the same configured chatbot and share one database-backed conversation. Do not distribute the bearer secret to separate users or customers.
-- The stable session key is derived from the bot token and bearer secret. Rotating either value starts a different conversation identity; keep both secrets protected.
-- Laravel restores only records matching both the configured chatbot ID and exact session ID, with a maximum of 40 recent history entries. Browser-widget requests continue to use their existing chatbot cookie session.
-- The database-backed history survives bridge process restarts. It does not provide per-customer or multi-operator isolation; that requires authenticated user/session identity and authorization before broader deployment.
-- Global chatbot listing, history search, rename, and delete are not exposed through MCP. Those capabilities require authenticated per-user ownership and authorization in the legacy app.
+- MCP bearer authentication uses constant-time token comparison.
+- Requests are rate-limited and the MCP host allowlist is explicit.
+- The OpenChat chatbot token and execution API token remain server-side.
+- Put remote services behind HTTPS. Do not expose local development ports directly to the public internet.
+- The legacy dashboard remains protected by HTTP Basic authentication. Configure `OPENCHAT_DASHBOARD_USER` and `OPENCHAT_DASHBOARD_PASSWORD`.
+- This is a single-owner integration. Do not share its secrets with other people or users.
+- Do not place secrets in source control, screenshots, browser code, or support messages.
 
-## Known limitations
+## Current limitations
 
-The bridge sends an empty client history and relies on Laravel to restore up to 40 recent `Human:` / `Assistant:` entries from the existing database, scoped by chatbot and stable bridge session ID. This survives bridge restarts for the configured single operator. Multi-operator isolation, per-customer histories, and multi-chatbot access remain deferred until the core app has per-user ownership and access control.
+The execution engine is a first safe slice, not a fully autonomous agent. It has a persistent cruise-job tracker and one approval-gated draft-generation action. It does not yet connect Gmail, Google Calendar, cruise-line portals, or an external browser automation provider from the standalone app. Those require separately authorized OAuth/API credentials and integration adapters. The ChatGPT-connected tools are not automatically inherited by the Android app.
+
+No hosting, deployment, paid service, account connection, or secret provisioning is performed by this repository change.
