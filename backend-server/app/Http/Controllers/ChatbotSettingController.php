@@ -83,6 +83,7 @@ class ChatbotSettingController extends Controller
         $chatHistory = ChatHistory::where('chatbot_id', $bot->getId())
             ->where('session_id', $sessionId)
             ->orderBy('created_at', 'asc')
+            ->orderBy('id', 'asc')
             ->get();
 
         return view('widgets.chat-history', [
