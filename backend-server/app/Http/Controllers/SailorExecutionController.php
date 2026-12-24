@@ -40,7 +40,7 @@ class SailorExecutionController extends Controller
         ]);
 
         foreach (['source_url', 'apply_url'] as $urlField) {
-            if (!empty($validated[$urlField]) && parse_url($validated[$urlField], PHP_URL_SCHEME) !== 'https') {
+            if (!empty($validated[$urlField]) && strtolower((string) parse_url($validated[$urlField], PHP_URL_SCHEME)) !== 'https') {
                 return response()->json(['error' => $urlField . ' must use HTTPS.'], 422);
             }
         }
@@ -53,7 +53,7 @@ class SailorExecutionController extends Controller
         $lead = SailorJobLead::updateOrCreate(
             ['source_url_hash' => $validated['source_url_hash']],
             $validated
-        );
+        )->refresh();
 
         return response()->json(['data' => $lead], $lead->wasRecentlyCreated ? 201 : 200);
     }
