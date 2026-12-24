@@ -93,11 +93,11 @@
                                                 <!-- Start -->
                                                 <button
                                                     class="btn border-slate-200 hover:border-slate-300 text-indigo-500"
-                                                    onclick="fillPrompt('customer_support')">💁 Customer Support
+                                                    type="button" onclick="fillPrompt('customer_support')">💁 Customer Support
                                                 </button>
                                                 <button
                                                     class="btn border-slate-200 hover:border-slate-300 text-indigo-500"
-                                                    onclick="fillPrompt('search_engine')">🔍 Search Engine
+                                                    type="button" onclick="fillPrompt('search_engine')">🔍 Search Engine
                                                 </button>
 
                                                 <!-- End -->
@@ -106,11 +106,11 @@
                                                 <!-- Start -->
                                                 <button
                                                     class="btn border-slate-200 hover:border-slate-300 text-indigo-500"
-                                                    onclick="fillPrompt('teacher')">🧑‍🏫 Teacher
+                                                    type="button" onclick="fillPrompt('teacher')">🧑‍🏫 Teacher
                                                 </button>
                                                 <button
                                                     class="btn border-slate-200 hover:border-slate-300 text-indigo-500"
-                                                    onclick="fillPrompt('critical_thinker')">🤔 Critical thinker
+                                                    type="button" onclick="fillPrompt('critical_thinker')">🤔 Critical thinker
                                                 </button>
                                                 <!-- End -->
                                             </div>
@@ -118,11 +118,11 @@
                                                 <!-- Start -->
                                                 <button
                                                     class="btn border-slate-200 hover:border-slate-300 text-indigo-500"
-                                                    onclick="fillPrompt('software_engineer')">👨‍💻 Software Engineer
+                                                    type="button" onclick="fillPrompt('software_engineer')">👨‍💻 Software Engineer
                                                 </button>
                                                 <button
                                                     class="btn border-slate-200 hover:border-slate-300 text-indigo-500"
-                                                    onclick="fillPrompt('ghost_writer')">📚Ghost Writer
+                                                    type="button" onclick="fillPrompt('ghost_writer')">📚Ghost Writer
                                                 </button>
                                                 <!-- End -->
                                             </div>
@@ -240,13 +240,11 @@ Ghost writing in markdown:
 `,
         };
 
-        console.log(prompt);
-
-
-
         function fillPrompt(content) {
-            event.preventDefault();
-            document.getElementsByClassName('promptMessage')[0].innerHTML = Prompts[content];
+            const promptField = document.getElementsByClassName('promptMessage')[0];
+            if (promptField && Object.prototype.hasOwnProperty.call(Prompts, content)) {
+                promptField.value = Prompts[content];
+            }
         }
 
     </script>
