@@ -101,7 +101,7 @@ public final class MainActivity extends Activity {
         connect.setOnClickListener(v -> connect());
 
         TextView privacy = new TextView(this);
-        privacy.setText("HTTPS only. Your server address is saved on this device. Login credentials are requested when the private dashboard challenges for authentication and are kept in memory only.");
+        privacy.setText("HTTPS only. Your server address is saved on this device. Dashboard credentials are encrypted with Android Keystore and stored on this device.");
         privacy.setTextColor(Color.rgb(165, 178, 205));
         privacy.setTextSize(12);
         LinearLayout.LayoutParams privacyParams = new LinearLayout.LayoutParams(-1, -2);
@@ -126,6 +126,15 @@ public final class MainActivity extends Activity {
         getPreferences(MODE_PRIVATE).edit().putString(KEY_SERVER, target).apply();
         authUser = null;
         authPassword = null;
+        try {
+            String[] savedCredentials = CredentialStore.load(this, trustedOrigin);
+            if (savedCredentials != null) {
+                authUser = savedCredentials[0];
+                authPassword = savedCredentials[1];
+            }
+        } catch (Exception error) {
+            Toast.makeText(this, "Saved login could not be unlocked. Please sign in again.", Toast.LENGTH_LONG).show();
+        }
         showWebApp(target);
     }
 
@@ -237,9 +246,15 @@ public final class MainActivity extends Activity {
                         Toast.makeText(this, "Both fields are required.", Toast.LENGTH_SHORT).show();
                         return;
                     }
-                    authUser = user;
-                    authPassword = pass;
-                    handler.proceed(user, pass);
+                    try {
+                        CredentialStore.save(MainActivity.this, trustedOrigin, user, pass);
+                        authUser = user;
+                        authPassword = pass;
+                        handler.proceed(user, pass);
+                    } catch (Exception error) {
+                        handler.cancel();
+                        Toast.makeText(MainActivity.this, "Could not securely save login on this device.", Toast.LENGTH_LONG).show();
+                    }
                 })
                 .setNegativeButton("CANCEL", (dialog, which) -> handler.cancel())
                 .show();
