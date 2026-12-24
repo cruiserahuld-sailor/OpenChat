@@ -135,13 +135,44 @@ class ChatbotController extends Controller
         // Find the chatbot by token
         $bot = Chatbot::where('token', $token)->firstOrFail();
 
-        // Get the question and history from the request
+        // Get the question and requested context.
         $question = $request->getMessage();
         $history = $request->getHistory();
         $mode = $request->getMode();
         $initialPrompt = $bot->getPromptMessage();
 
-        // Remove null and empty values and empty arrays or objects from the history
+        // MCP clients use a stable, secret-derived session key so context survives
+        // bridge restarts. Browser clients continue to use the chatbot session cookie.
+        $sessionId = $request->header('X-OpenChat-Session');
+        if (!is_string($sessionId) || !preg_match('/^[a-f0-9]{64}$/', $sessionId)) {
+            $sessionId = Cookie::get('chatbot_' . $bot->getId()->toString());
+        }
+
+        // If a client has no local context (for example after an MCP bridge restart),
+        // restore only this chatbot's messages from this exact visitor session.
+        if (empty($history) && !is_null($sessionId)) {
+            $history = ChatHistory::where('chatbot_id', $bot->getId()->toString())
+                ->where('session_id', $sessionId)
+                ->orderByDesc('created_at')
+                ->limit(40)
+                ->get(['from', 'message'])
+                ->reverse()
+                ->values()
+                ->map(function (ChatHistory $entry) {
+                    if ($entry->from === 'user') {
+                        return 'Human: ' . $entry->message;
+                    }
+                    if ($entry->from === 'bot') {
+                        return 'Assistant: ' . $entry->message;
+                    }
+                    return null;
+                })
+                ->filter()
+                ->values()
+                ->all();
+        }
+
+        // Remove null and empty values and empty arrays or objects from the history.
         $history = array_values(array_filter($history, function ($value) {
             return !is_null($value) && $value !== '' && $value !== [] && $value !== (object) [];
         }));
@@ -164,8 +195,6 @@ class ChatbotController extends Controller
         // Create a ChatbotResponse instance from the API response
         $botResponse = new ChatbotResponse($response->json());
 
-
-        $sessionId = Cookie::get('chatbot_' . $bot->getId()->toString());
 
         if (!is_null($sessionId)) {
             $history = new ChatHistory();
