@@ -27,7 +27,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 public final class MainActivity extends Activity {
-    private static final String PREFS = "zeus_private_settings";
+    private static final String PREFS = "sailor_one_private_settings";
     private static final String KEY_SERVER = "server_url";
 
     private LinearLayout root;
@@ -53,14 +53,14 @@ public final class MainActivity extends Activity {
         root.setPadding(dp(24), dp(36), dp(24), dp(24));
 
         TextView title = new TextView(this);
-        title.setText("ZEUS");
+        title.setText("SAILOR ONE");
         title.setTextColor(Color.WHITE);
         title.setTextSize(30);
         title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         root.addView(title);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("Your private OpenChat command centre");
+        subtitle.setText("Your private command centre");
         subtitle.setTextColor(Color.rgb(190, 199, 220));
         subtitle.setTextSize(15);
         LinearLayout.LayoutParams subParams = new LinearLayout.LayoutParams(-1, -2);
@@ -94,7 +94,7 @@ public final class MainActivity extends Activity {
         connectPanel.addView(serverInput, inputParams);
 
         Button connect = new Button(this);
-        connect.setText("CONNECT TO ZEUS");
+        connect.setText("CONNECT TO SAILOR ONE");
         LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(-1, -2);
         buttonParams.topMargin = dp(18);
         connectPanel.addView(connect, buttonParams);
@@ -210,7 +210,7 @@ public final class MainActivity extends Activity {
                                         android.webkit.WebResourceError error) {
                 if (request.isForMainFrame()) {
                     Toast.makeText(MainActivity.this,
-                            "Could not load Zeus. Check the server address and connection.",
+                            "Could not load Sailor One. Check the server address and connection.",
                             Toast.LENGTH_LONG).show();
                 }
             }
@@ -235,7 +235,7 @@ public final class MainActivity extends Activity {
         fields.addView(password);
 
         new AlertDialog.Builder(this)
-                .setTitle("Private Zeus login")
+                .setTitle("Private Sailor One login")
                 .setMessage("Enter the dashboard credentials configured on your server.")
                 .setView(fields)
                 .setCancelable(false)
