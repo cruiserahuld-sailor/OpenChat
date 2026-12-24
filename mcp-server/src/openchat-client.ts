@@ -9,6 +9,7 @@ type ChatReply = {
 
 export class OpenChatClient {
   private cookie?: string;
+  private readonly history: string[] = [];
   private readonly baseUrl: URL;
 
   constructor(
@@ -75,7 +76,7 @@ export class OpenChatClient {
           Accept: "application/json",
           Cookie: this.cookie!,
         },
-        body: JSON.stringify({ message, history: [], mode: "assistant" }),
+        body: JSON.stringify({ message, history: this.history, mode: "assistant" }),
         signal: AbortSignal.timeout(210_000),
       },
     );
@@ -86,6 +87,11 @@ export class OpenChatClient {
     if (typeof payload.botReply !== "string") {
       throw new Error("OpenChat returned an unexpected chat response.");
     }
+
+    // Keep the most recent turns available to the LLM. The bridge is intentionally
+    // single-operator today, so this history belongs to its one configured chat session.
+    this.history.push(`Human: ${message}`, `Assistant: ${payload.botReply}`);
+    if (this.history.length > 40) this.history.splice(0, this.history.length - 40);
 
     return {
       reply: payload.botReply,
