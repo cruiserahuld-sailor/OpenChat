@@ -115,8 +115,9 @@ public final class MainActivity extends Activity {
         String raw = serverInput.getText().toString().trim();
         Uri uri = Uri.parse(raw);
         if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null
+                || (uri.getPort() != -1 && uri.getPort() != 443)
                 || uri.getUserInfo() != null || uri.getQuery() != null || uri.getFragment() != null) {
-            serverInput.setError("Enter a valid HTTPS server address");
+            serverInput.setError("Enter a valid HTTPS server address on port 443");
             return;
         }
 
