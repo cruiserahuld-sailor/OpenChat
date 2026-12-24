@@ -21,11 +21,11 @@ final class CredentialStore {
     private CredentialStore() {}
 
     static void save(Context context, String origin, String username, String password) throws Exception {
-        if (username.indexOf('\n') >= 0 || username.indexOf('\u0000') >= 0
-                || password.indexOf('\u0000') >= 0) {
+        if (username.indexOf('\n') >= 0 || username.indexOf((char) 0) >= 0
+                || password.indexOf((char) 0) >= 0) {
             throw new IllegalArgumentException("Unsupported credential characters");
         }
-        byte[] plain = (username + "\u0000" + password).getBytes(StandardCharsets.UTF_8);
+        byte[] plain = (username + Character.toString((char) 0) + password).getBytes(StandardCharsets.UTF_8);
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey());
         byte[] iv = cipher.getIV();
@@ -48,7 +48,7 @@ final class CredentialStore {
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
         cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), new GCMParameterSpec(128, iv));
         String plain = new String(cipher.doFinal(encrypted), StandardCharsets.UTF_8);
-        int separator = plain.indexOf('\u0000');
+        int separator = plain.indexOf((char) 0);
         if (separator < 0) throw new IllegalStateException("Stored credentials are invalid");
         return new String[] { plain.substring(0, separator), plain.substring(separator + 1) };
     }
