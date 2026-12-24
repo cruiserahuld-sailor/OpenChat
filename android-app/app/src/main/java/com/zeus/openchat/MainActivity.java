@@ -18,6 +18,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.WebViewDatabase;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -35,6 +36,7 @@ public final class MainActivity extends Activity {
     private ProgressBar progress;
     private EditText serverInput;
     private String trustedOrigin;
+    private String trustedHost;
     private String authUser;
     private String authPassword;
 
@@ -119,6 +121,7 @@ public final class MainActivity extends Activity {
         }
 
         trustedOrigin = uri.getScheme().toLowerCase() + "://" + uri.getAuthority().toLowerCase();
+        trustedHost = uri.getHost();
         String target = raw.endsWith("/") ? raw : raw + "/";
         getPreferences(MODE_PRIVATE).edit().putString(KEY_SERVER, target).apply();
         authUser = null;
@@ -181,8 +184,7 @@ public final class MainActivity extends Activity {
             @Override
             public void onReceivedHttpAuthRequest(WebView view, HttpAuthHandler handler,
                                                   String host, String realm) {
-                String challengedOrigin = "https://" + host;
-                if (!trustedOrigin.endsWith(host) && !trustedOrigin.contains("://" + host + ":")) {
+                if (trustedHost == null || !trustedHost.equalsIgnoreCase(host)) {
                     handler.cancel();
                     return;
                 }
@@ -265,6 +267,7 @@ public final class MainActivity extends Activity {
             webView = null;
         }
         authPassword = null;
+        WebViewDatabase.getInstance(this).clearHttpAuthUsernamePassword();
         super.onDestroy();
     }
 
