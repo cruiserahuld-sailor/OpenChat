@@ -1,18 +1,18 @@
 <?php
 
-namespace Tests\\Feature;
+namespace Tests\Feature;
 
-use App\\Http\\Controllers\\ChatbotController;
-use App\\Http\\Requests\\SendChatMessageRequest;
-use App\\Models\\Chatbot;
-use App\\Models\\ChatHistory;
-use Illuminate\\Support\\Facades\\Cookie;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Facades\\Http;
-use Illuminate\\Support\\Facades\\Schema;
-use Illuminate\\Database\\Schema\\Blueprint;
-use Ramsey\\Uuid\\Uuid;
-use Tests\\TestCase;
+use App\Http\Controllers\ChatbotController;
+use App\Http\Requests\SendChatMessageRequest;
+use App\Models\Chatbot;
+use App\Models\ChatHistory;
+use Illuminate\Support\Facades\Cookie;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Database\Schema\Blueprint;
+use Ramsey\Uuid\Uuid;
+use Tests\TestCase;
 
 class ChatbotControllerConversationHistoryTest extends TestCase
 {
