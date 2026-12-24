@@ -64,7 +64,7 @@ class ChatbotControllerConversationHistoryTest extends TestCase
         $sessionId = str_repeat('a', 64);
 
         $this->createHistory($bot, $sessionId, 'user', 'Earlier question', '2026-12-24 10:00:00');
-        $this->createHistory($bot, $sessionId, 'bot', 'Earlier answer', '2026-12-24 10:00:01');
+        $this->createHistory($bot, $sessionId, 'bot', 'Earlier answer', '2026-12-24 10:00:00');
         $this->createHistory($bot, str_repeat('b', 64), 'user', 'Private other session', '2026-12-24 10:00:02');
         $this->createHistory($otherBot, $sessionId, 'user', 'Other chatbot context', '2026-12-24 10:00:03');
 
@@ -112,7 +112,7 @@ class ChatbotControllerConversationHistoryTest extends TestCase
         string $createdAt
     ): void {
         $entry = new ChatHistory();
-        $entry->setId(Uuid::uuid4());
+        $entry->setId(Uuid::uuid7());
         $entry->setChatbotId($bot->getId());
         $entry->setSessionId($sessionId);
         $entry->setMessage($message);
