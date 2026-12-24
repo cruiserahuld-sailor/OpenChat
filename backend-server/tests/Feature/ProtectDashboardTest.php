@@ -1,10 +1,11 @@
 <?php
 
-namespace Tests\Feature;
+namespace Tests\\Feature;
 
-use App\Http\Middleware\ProtectDashboard;
-use Illuminate\Http\Request;
-use Tests\TestCase;
+use App\\Http\\Middleware\\ProtectDashboard;
+use Illuminate\\Http\\Request;
+use Illuminate\\Support\\Facades\\Route;
+use Tests\\TestCase;
 
 class ProtectDashboardTest extends TestCase
 {
@@ -62,5 +63,22 @@ class ProtectDashboardTest extends TestCase
 
         $this->assertSame(200, $response->getStatusCode());
         $this->assertSame('passed', $response->getContent());
+    }
+
+    public function test_dashboard_routes_are_protected_but_public_chat_routes_are_not(): void
+    {
+        $dashboardRoute = Route::getRoutes()->getByName('index');
+        $publicChatRoute = Route::getRoutes()->getByName('chat');
+        $publicSendRoute = collect(Route::getRoutes())->first(
+            fn ($route) => $route->uri() === 'chat/{token}/send-message'
+        );
+
+        $this->assertNotNull($dashboardRoute);
+        $this->assertNotNull($publicChatRoute);
+        $this->assertNotNull($publicSendRoute);
+
+        $this->assertContains(ProtectDashboard::class, $dashboardRoute->gatherMiddleware());
+        $this->assertNotContains(ProtectDashboard::class, $publicChatRoute->gatherMiddleware());
+        $this->assertNotContains(ProtectDashboard::class, $publicSendRoute->gatherMiddleware());
     }
 }
