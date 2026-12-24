@@ -15,8 +15,8 @@ class ProtectDashboard
      */
     public function handle(Request $request, Closure $next): Response
     {
-        $username = (string) env('OPENCHAT_DASHBOARD_USER', '');
-        $password = (string) env('OPENCHAT_DASHBOARD_PASSWORD', '');
+        $username = (string) config('openchat.dashboard.username', '');
+        $password = (string) config('openchat.dashboard.password', '');
 
         if ($username === '' || $password === '') {
             return response('Dashboard credentials are not configured. Set OPENCHAT_DASHBOARD_USER and OPENCHAT_DASHBOARD_PASSWORD.', 503);
