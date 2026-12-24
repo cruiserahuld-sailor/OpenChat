@@ -29,4 +29,28 @@ class SendChatMessageRequestTest extends TestCase
         $this->assertSame($history, $request->getHistory());
         $this->assertSame('pair_programmer', $request->getMode());
     }
+
+    public function test_sparse_history_keys_are_normalized_to_a_list(): void
+    {
+        $request = SendChatMessageRequest::create('/chat/demo', 'POST', [
+            'message' => 'Continue',
+            'history' => [
+                2 => 'Human: Earlier question',
+                5 => 'Assistant: Earlier answer',
+            ],
+        ]);
+
+        $this->assertSame([
+            'Human: Earlier question',
+            'Assistant: Earlier answer',
+        ], $request->getHistory());
+    }
+
+    public function test_history_entries_are_limited_to_strings_and_reasonable_lengths(): void
+    {
+        $rules = (new SendChatMessageRequest())->rules();
+
+        $this->assertSame('sometimes|array|max:40', $rules['history']);
+        $this->assertSame('string|max:10000', $rules['history.*']);
+    }
 }
