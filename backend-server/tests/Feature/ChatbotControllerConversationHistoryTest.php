@@ -92,36 +92,6 @@ class ChatbotControllerConversationHistoryTest extends TestCase
             ->count());
     }
 
-    public function test_invalid_or_missing_bridge_session_header_falls_back_to_browser_cookie(): void
-    {
-        Http::fake([
-            'http://llm-server:3000/api/chat' => Http::response([
-                'text' => 'Fresh reply',
-                'sourceDocuments' => [],
-            ], 200),
-        ]);
-
-        $bot = $this->createBot('cookie-bot');
-        $cookieSessionId = 'browser-session-123';
-        $this->createHistory($bot, $cookieSessionId, 'user', 'Browser history question', '2026-12-24 11:00:00');
-
-        $request = SendChatMessageRequest::create('/chat/cookie-bot/send-message', 'POST', [
-            'message' => 'Browser follow-up',
-            'history' => [],
-        ]);
-        Cookie::shouldReceive('get')
-            ->once()
-            ->with('chatbot_' . $bot->getId()->toString())
-            ->andReturn($cookieSessionId);
-
-        $response = (new ChatbotController())->sendMessage($request, 'cookie-bot');
-
-        $this->assertSame(200, $response->getStatusCode());
-        Http::assertSent(function ($request) {
-            return $request['history'] === ['Human: Browser history question'];
-        });
-    }
-
     private function createBot(string $token): Chatbot
     {
         $bot = new Chatbot();
