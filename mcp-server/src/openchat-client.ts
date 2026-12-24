@@ -22,7 +22,7 @@ export class OpenChatClient {
   }
 
   private endpoint(path: string): URL {
-    return new URL(path.replace(/^\\//, ""), this.baseUrl.href.endsWith("/")
+    return new URL(path.replace(/^\//, ""), this.baseUrl.href.endsWith("/")
       ? this.baseUrl
       : new URL(this.baseUrl.href + "/"));
   }
