@@ -30,9 +30,11 @@ test("uses the existing public chat routes and reuses the chatbot session cookie
   try {
     const client = new OpenChatClient("https://openchat.example", "demo-token");
     const result = await client.sendMessage("Hello");
+    const secondResult = await client.sendMessage("What next?");
 
     assert.deepEqual(result, { reply: "Hello from OpenChat", sources: [] });
-    assert.equal(calls.length, 2);
+    assert.deepEqual(secondResult, { reply: "Hello from OpenChat", sources: [] });
+    assert.equal(calls.length, 3);
     assert.equal(calls[0].url, "https://openchat.example/chat/demo-token");
     assert.equal(calls[1].url, "https://openchat.example/chat/demo-token/send-message");
     assert.equal(calls[1].init?.method, "POST");
@@ -40,6 +42,12 @@ test("uses the existing public chat routes and reuses the chatbot session cookie
     assert.deepEqual(JSON.parse(String(calls[1].init?.body)), {
       message: "Hello",
       history: [],
+      mode: "assistant",
+    });
+    assert.equal(calls[2].url, "https://openchat.example/chat/demo-token/send-message");
+    assert.deepEqual(JSON.parse(String(calls[2].init?.body)), {
+      message: "What next?",
+      history: ["Human: Hello", "Assistant: Hello from OpenChat"],
       mode: "assistant",
     });
   } finally {
