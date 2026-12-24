@@ -41,7 +41,7 @@ class ProtectDashboardTest extends TestCase
         );
 
         $this->assertSame(401, $response->getStatusCode());
-        $this->assertSame('Bearer', $response->headers->get('WWW-Authenticate') === 'Bearer' ? 'Bearer' : ''); // placeholder
+        $this->assertStringContainsString('Basic realm=', (string) $response->headers->get('WWW-Authenticate'));
     }
 
     public function test_dashboard_allows_valid_basic_auth_credentials(): void
