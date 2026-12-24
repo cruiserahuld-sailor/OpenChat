@@ -8,6 +8,7 @@ A separate, authenticated Streamable HTTP MCP service for connecting one configu
 - `send_chat_message`: sends a message to that chatbot and returns its reply and source references.
 - The service is deliberately limited to one chatbot token. It does not list all chatbots or offer destructive management operations.
 - The bridge creates and reuses a browser-style chat cookie so OpenChat's existing chat endpoint can associate messages with a server-side chat session.
+- Recent conversation turns are replayed to the LLM as context; the bridge retains at most 40 history entries in process memory.
 
 ## Requirements
 
@@ -51,9 +52,9 @@ Do not put either token in source control, browser code, screenshots, or support
 - Put the service behind HTTPS. Do not expose it directly over plain HTTP.
 - The legacy dashboard and chatbot-management routes are protected by HTTP Basic authentication. Configure `OPENCHAT_DASHBOARD_USER` and a strong `OPENCHAT_DASHBOARD_PASSWORD`; the public, token-addressed customer chat widget remains separate.
 - This bridge is a single-owner/single-operator integration, not a multi-tenant service. All requests using the same bearer secret access the same configured chatbot and share the bridge's in-memory browser chat session. Do not distribute the bearer secret to separate users or customers.
-- The bridge keeps its cookie in process memory. A restart creates a new chat session. Horizontal deployments need shared session storage before they can safely share one conversation.
+- The bridge keeps its cookie and recent LLM context in process memory. A restart creates a new chat session and clears the in-memory context; the existing OpenChat database still records chat messages, but this bridge does not yet restore context from that database. Horizontal deployments need shared session storage before they can safely share one conversation.
 - Global chatbot listing, history search, rename, and delete are not exposed through MCP. Those capabilities require authenticated per-user ownership and authorization in the legacy app.
 
 ## Known limitations
 
-The current legacy OpenChat chat endpoint accepts a history array but the bridge starts each request with an empty array. Persistent database history is recorded through the shared session cookie, but prior messages are not yet replayed into the model context. Conversation retrieval and multi-chatbot access are intentionally deferred until the core app has per-user ownership and access control.
+The bridge now sends up to 40 recent `Human:` / `Assistant:` history entries on each message so follow-up questions retain context during a running process. This history is held in memory and is shared by the one configured operator; it is not yet restored from the OpenChat database after a restart. Durable per-user conversation retrieval and multi-chatbot access remain deferred until the core app has per-user ownership and access control.
