@@ -67,7 +67,7 @@ Chinese Video Tutorial:https://www.bilibili.com/video/BV1YX4y1H7oN
 We love hearing from you! Got any cool ideas or requests? We're all ears! So, if you have something in mind, give us a shout! 
 
 
-## 📱 Zeus Android client
+## 📱 Sailor One Android client
 
 A private Android client is being developed in `android-app/`. It wraps the existing OpenChat dashboard rather than replacing the original Laravel application. The Android GitHub Actions workflow builds a debug APK for private testing.
 
