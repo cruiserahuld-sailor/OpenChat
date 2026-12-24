@@ -76,4 +76,4 @@ Route::middleware(['dashboard.basic'])->group(function () {
 });
 
 Route::get('/chat/{token}', [ChatbotController::class, 'getChatView'])->name('chat')->withoutMiddleware([FrameGuard::class])->middleware([IframeMiddleware::class]);
-Route::post('/chat/{token}/send-message', [ChatbotController::class, 'sendMessage'])->name('sendMessage');
+Route::post('/chat/{token}/send-message', [ChatbotController::class, 'sendMessage'])->middleware('throttle:60,1')->name('sendMessage');
