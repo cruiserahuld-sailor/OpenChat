@@ -132,13 +132,16 @@
 
                             </section>
 
-                            <!-- Password -->
+                            <!-- Destructive action: submitted separately with POST and CSRF protection -->
                             <section>
                                 <h3 class="text-xl leading-snug text-slate-800 font-bold mb-1">Delete the bot</h3>
                                 <div class="text-sm">Deleting the bot will delete all the data associated with it.</div>
                                 <div class="mt-5">
-                                    <a class="btn border-slate-200 shadow-sm text-indigo-500"
-                                       href="{{route('chatbot.settings.delete', ['id' =>$bot->getId()])}}">Delete</a>
+                                    <button class="btn border border-rose-300 shadow-sm text-rose-600"
+                                            type="submit" form="delete-bot-form"
+                                            onclick="return confirm('Delete this chatbot and its associated data? This cannot be undone.')">
+                                        Delete chatbot
+                                    </button>
                                 </div>
                             </section>
                         </div>
@@ -154,6 +157,9 @@
                             </div>
                         </footer>
 
+                    </form>
+                    <form id="delete-bot-form" action="{{route('chatbot.settings.delete', ['id' => $bot->getId()->toString()])}}" method="POST" class="hidden">
+                        @csrf
                     </form>
 
                 </div>
