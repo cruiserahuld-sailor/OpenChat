@@ -85,5 +85,6 @@ class ProtectDashboardTest extends TestCase
         $this->assertContains('dashboard.basic', $dashboardRoute->gatherMiddleware());
         $this->assertNotContains('dashboard.basic', $publicChatRoute->gatherMiddleware());
         $this->assertNotContains('dashboard.basic', $publicSendRoute->gatherMiddleware());
+        $this->assertContains('throttle:60,1', $publicSendRoute->gatherMiddleware());
     }
 }
