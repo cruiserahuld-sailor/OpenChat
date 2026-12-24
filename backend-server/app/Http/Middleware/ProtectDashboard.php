@@ -1,17 +1,16 @@
 <?php
 
-namespace App\\Http\\Middleware;
+namespace App\Http\Middleware;
 
 use Closure;
-use Illuminate\\Http\\Request;
-use Symfony\\Component\\HttpFoundation\\Response;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 class ProtectDashboard
 {
     /**
      * Protect the single-owner dashboard with credentials supplied at deploy time.
-     *
-     * This is intentionally separate from the public, token-addressed chat widget.
+     * The public, token-addressed customer chat widget remains separate.
      */
     public function handle(Request $request, Closure $next): Response
     {
