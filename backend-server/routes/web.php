@@ -21,7 +21,9 @@ use Illuminate\Support\Facades\Route;
 */
 
 
-Route::middleware([])->group(function () {
+// The chatbot owner console and its management endpoints are private.
+// Public, token-addressed customer chat routes remain outside this group.
+Route::middleware(['dashboard.basic'])->group(function () {
 
     /**
      * Dashboard
