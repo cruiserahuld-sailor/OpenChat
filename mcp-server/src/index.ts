@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { createMcpExpressApp } from "@modelcontextprotocol/express";
 import { toNodeHandler } from "@modelcontextprotocol/node";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
@@ -43,7 +44,13 @@ function loadConfig() {
 }
 
 const config = loadConfig();
-const openchat = new OpenChatClient(config.baseUrl, config.botToken);
+// A stable per-bridge session key lets Laravel restore this single operator's
+// conversation from its database after process restarts. Do not share the bearer
+// secret with separate users; multi-operator isolation requires a different design.
+const openChatSessionId = createHash("sha256")
+  .update(`${config.botToken}:${config.bearerToken}`)
+  .digest("hex");
+const openchat = new OpenChatClient(config.baseUrl, config.botToken, openChatSessionId);
 
 function buildMcpServer() {
   const server = new McpServer({
