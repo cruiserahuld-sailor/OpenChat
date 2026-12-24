@@ -14,6 +14,7 @@ class SendChatMessageRequest extends FormRequest
             'message' => 'required|string',
             'mode' => 'sometimes|string|in:assistant,pair_programmer',
             'history' => 'sometimes|array|max:40',
+            'history.*' => 'string|max:10000',
         ];
     }
 
@@ -24,7 +25,7 @@ class SendChatMessageRequest extends FormRequest
 
     public function getHistory(): array
     {
-        return $this->input('history', []);
+        return array_values($this->input('history', []));
     }
 
     public function getMode(): string
