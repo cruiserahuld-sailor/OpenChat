@@ -154,6 +154,7 @@ class ChatbotController extends Controller
             $history = ChatHistory::where('chatbot_id', $bot->getId()->toString())
                 ->where('session_id', $sessionId)
                 ->orderByDesc('created_at')
+                ->orderByDesc('id')
                 ->limit(40)
                 ->get(['from', 'message'])
                 ->reverse()
