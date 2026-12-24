@@ -77,6 +77,11 @@ class ProtectDashboardTest extends TestCase
         $this->assertNotNull($publicChatRoute);
         $this->assertNotNull($publicSendRoute);
 
+        $deleteRoute = Route::getRoutes()->getByName('chatbot.settings.delete');
+        $this->assertNotNull($deleteRoute);
+        $this->assertSame(['POST'], $deleteRoute->methods());
+        $this->assertContains('dashboard.basic', $deleteRoute->gatherMiddleware());
+
         $this->assertContains('dashboard.basic', $dashboardRoute->gatherMiddleware());
         $this->assertNotContains('dashboard.basic', $publicChatRoute->gatherMiddleware());
         $this->assertNotContains('dashboard.basic', $publicSendRoute->gatherMiddleware());
