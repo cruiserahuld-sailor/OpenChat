@@ -77,8 +77,8 @@ class ProtectDashboardTest extends TestCase
         $this->assertNotNull($publicChatRoute);
         $this->assertNotNull($publicSendRoute);
 
-        $this->assertContains(ProtectDashboard::class, $dashboardRoute->gatherMiddleware());
-        $this->assertNotContains(ProtectDashboard::class, $publicChatRoute->gatherMiddleware());
-        $this->assertNotContains(ProtectDashboard::class, $publicSendRoute->gatherMiddleware());
+        $this->assertContains('dashboard.basic', $dashboardRoute->gatherMiddleware());
+        $this->assertNotContains('dashboard.basic', $publicChatRoute->gatherMiddleware());
+        $this->assertNotContains('dashboard.basic', $publicSendRoute->gatherMiddleware());
     }
 }
