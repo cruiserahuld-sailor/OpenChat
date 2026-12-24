@@ -1,11 +1,11 @@
 <?php
 
-namespace Tests\\Feature;
+namespace Tests\Feature;
 
-use App\\Http\\Middleware\\ProtectDashboard;
-use Illuminate\\Http\\Request;
-use Illuminate\\Support\\Facades\\Route;
-use Tests\\TestCase;
+use App\Http\Middleware\ProtectDashboard;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+use Tests\TestCase;
 
 class ProtectDashboardTest extends TestCase
 {
