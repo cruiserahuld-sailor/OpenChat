@@ -181,7 +181,7 @@ class SailorMemoryApiTest extends TestCase
 
     public function test_application_event_history_returns_not_found_for_unknown_application(): void
     {
-        $unknownId = (string) \\Illuminate\\Support\\Str::uuid();
+        $unknownId = (string) \Illuminate\Support\Str::uuid();
         $this->getJson('/api/sailor/v1/applications/' . $unknownId . '/events')
             ->assertNotFound()
             ->assertJsonPath('error', 'Application not found');
