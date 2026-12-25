@@ -124,7 +124,7 @@ class FreeAiRouter
 
     private function classify(Throwable $error): string
     {
-        if ($error instanceof \\Illuminate\\Http\\Client\\RequestException) {
+        if ($error instanceof \Illuminate\Http\Client\RequestException) {
             $response = $error->response;
             $status = $response->status();
             $body = strtolower($response->body());
