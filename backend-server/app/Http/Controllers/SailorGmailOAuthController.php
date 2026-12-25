@@ -165,9 +165,165 @@ class SailorGmailOAuthController extends Controller
             'connected' => (bool) ($connection && $connection->connection_status === 'connected'),
             'mailbox' => $connection?->mailbox_email,
             'scope' => $connection?->granted_scope,
-            'sync_enabled' => false,
+            'sync_enabled' => true,
+            'last_synced_at' => $connection?->last_synced_at,
+            'last_history_id' => $connection?->last_history_id,
             'status' => $connection?->connection_status ?? 'disconnected',
         ], 200, ['Cache-Control' => 'no-store']);
+    }
+
+    public function sync(Request $request): JsonResponse
+    {
+        $ownerUid = (string) $request->attributes->get('sailor_owner_uid', '');
+        $connection = DB::table('sailor_gmail_connections')->where('owner_uid', $ownerUid)->first();
+
+        if (!$connection || $connection->connection_status !== 'connected') {
+            return $this->error('Gmail is not connected. Reconnect before syncing.', 409);
+        }
+        if (!hash_equals(self::SCOPE, (string) $connection->granted_scope)) {
+            return $this->error('Stored Gmail permission is not read-only. Disconnect and reconnect safely.', 403);
+        }
+
+        try {
+            $refreshResponse = Http::asForm()->acceptJson()->timeout(10)->post(self::TOKEN_URL, [
+                'client_id' => (string) config('services.google_gmail.client_id', ''),
+                'client_secret' => (string) config('services.google_gmail.client_secret', ''),
+                'refresh_token' => Crypt::decryptString($connection->refresh_token_encrypted),
+                'grant_type' => 'refresh_token',
+            ]);
+
+            if (!$refreshResponse->successful()) {
+                DB::table('sailor_gmail_connections')->where('id', $connection->id)->update([
+                    'connection_status' => 'reconnect_required',
+                    'updated_at' => now(),
+                ]);
+                return $this->error('Google rejected the refresh token. Reconnect Gmail to continue.', 409);
+            }
+
+            $accessToken = (string) $refreshResponse->json('access_token', '');
+            if ($accessToken === '') {
+                return $this->error('Google returned no access token. Try reconnecting Gmail.', 502);
+            }
+
+            $listResponse = Http::withToken($accessToken)->acceptJson()->timeout(15)->get(
+                'https://gmail.googleapis.com/gmail/v1/users/me/messages',
+                ['maxResults' => 50, 'q' => 'newer_than:30d']
+            );
+            if (!$listResponse->successful()) {
+                return $this->error('Gmail could not list recent messages. No sync checkpoint was advanced.', 502);
+            }
+
+            $messages = $listResponse->json('messages', []);
+            if (!is_array($messages)) {
+                return $this->error('Gmail returned an invalid message list.', 502);
+            }
+
+            $inserted = 0;
+            $failed = 0;
+            $scanned = 0;
+            foreach (array_slice($messages, 0, 50) as $item) {
+                $messageId = is_array($item) ? (string) ($item['id'] ?? '') : '';
+                if ($messageId === '' || strlen($messageId) > 255) {
+                    $failed++;
+                    continue;
+                }
+
+                $url = 'https://gmail.googleapis.com/gmail/v1/users/me/messages/' . rawurlencode($messageId)
+                    . '?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date';
+                $messageResponse = Http::withToken($accessToken)->acceptJson()->timeout(10)->get($url);
+                if (!$messageResponse->successful()) {
+                    $failed++;
+                    continue;
+                }
+
+                $message = $messageResponse->json();
+                if (!is_array($message)) {
+                    $failed++;
+                    continue;
+                }
+
+                $headers = [];
+                foreach (($message['payload']['headers'] ?? []) as $header) {
+                    if (is_array($header) && isset($header['name'])) {
+                        $headers[strtolower((string) $header['name'])] = (string) ($header['value'] ?? '');
+                    }
+                }
+
+                $receivedAt = null;
+                $internalDate = filter_var($message['internalDate'] ?? null, FILTER_VALIDATE_INT);
+                if ($internalDate !== false && $internalDate > 0) {
+                    $receivedAt = Carbon::createFromTimestamp((int) floor($internalDate / 1000), 'UTC')->toDateTimeString();
+                } elseif (!empty($headers['date'])) {
+                    try {
+                        $receivedAt = Carbon::parse($headers['date'])->utc()->toDateTimeString();
+                    } catch (Throwable $ignored) {
+                        $receivedAt = null;
+                    }
+                }
+
+                $subject = mb_substr(trim($headers['subject'] ?? ''), 0, 998);
+                $sender = mb_substr(trim($headers['from'] ?? ''), 0, 320);
+                $snippet = mb_substr((string) ($message['snippet'] ?? ''), 0, 2000);
+                $labels = array_values(array_filter($message['labelIds'] ?? [], 'is_string'));
+                $classification = $this->classify($subject, $snippet);
+
+                $inserted += DB::table('sailor_mail_evidence')->insertOrIgnore([
+                    'id' => (string) Str::uuid(),
+                    'provider' => 'gmail',
+                    'mailbox_key' => 'primary',
+                    'external_message_id' => $messageId,
+                    'thread_id' => mb_substr((string) ($message['threadId'] ?? ''), 0, 255) ?: null,
+                    'received_at' => $receivedAt,
+                    'sender' => $sender ?: null,
+                    'subject' => $subject ?: null,
+                    // Gmail snippets are untrusted evidence and are never interpreted as instructions.
+                    'snippet' => $snippet ?: null,
+                    'label_ids' => json_encode(array_slice($labels, 0, 30), JSON_THROW_ON_ERROR),
+                    'classification' => $classification,
+                    'ingested_at' => now(),
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+                $scanned++;
+            }
+
+            $profileResponse = Http::withToken($accessToken)->acceptJson()->timeout(10)->get(self::PROFILE_URL);
+            if (!$profileResponse->successful()) {
+                return $this->error('Messages were checked, but Gmail sync checkpoint could not be verified. Retry safely.', 502);
+            }
+
+            DB::table('sailor_gmail_connections')->where('id', $connection->id)->update([
+                'last_history_id' => (string) $profileResponse->json('historyId', $connection->last_history_id),
+                'last_synced_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            return response()->json([
+                'synced' => true,
+                'mailbox' => $connection->mailbox_email,
+                'scanned' => $scanned,
+                'inserted' => $inserted,
+                'failed' => $failed,
+                'partial' => $failed > 0 || !empty($listResponse->json('nextPageToken')),
+                'next_page_available' => !empty($listResponse->json('nextPageToken')),
+                'message' => 'Recent message metadata and bounded snippets were read. No attachments or message modifications were requested.',
+            ], 200, ['Cache-Control' => 'no-store']);
+        } catch (Throwable $error) {
+            report($error);
+            return $this->error('Gmail sync failed safely. Existing evidence and sync checkpoint were preserved.', 502);
+        }
+    }
+
+    private function classify(string $subject, string $snippet): string
+    {
+        $text = mb_strtolower($subject . ' ' . $snippet);
+        if (preg_match('/\b(interview|meeting invitation|interview slot)\b/', $text)) return 'interview';
+        if (preg_match('/\b(assessment|online test|psychometric)\b/', $text)) return 'assessment';
+        if (preg_match('/\b(offer letter|employment offer|joining instructions)\b/', $text)) return 'offer';
+        if (preg_match('/\b(regret to inform|not be progressing|unsuccessful|rejection)\b/', $text)) return 'rejection';
+        if (preg_match('/\b(application received|application submitted|thank you for applying)\b/', $text)) return 'application_acknowledgement';
+        if (preg_match('/\b(recruiter registration|candidate registration|profile registered)\b/', $text)) return 'recruiter_registration';
+        return 'general';
     }
 
     public function disconnect(Request $request): JsonResponse
