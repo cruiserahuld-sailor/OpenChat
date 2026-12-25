@@ -63,7 +63,8 @@ final class SailorApiClient {
                 return "";
             }
             String path = uri.getRawPath() == null ? "" : uri.getRawPath();
-            if (path.contains("..") || path.contains("\\\\")) return "";
+            String decodedPath = uri.getPath() == null ? "" : uri.getPath();
+            if (decodedPath.contains("..") || decodedPath.contains("\\\\")) return "";
             while (path.endsWith("/") && !path.isEmpty()) path = path.substring(0, path.length() - 1);
             return "https://" + uri.getRawAuthority() + path;
         } catch (IllegalArgumentException error) {
@@ -140,10 +141,10 @@ final class SailorApiClient {
     private void performRequest(String method, String path, JSONObject body, String idToken, Callback callback) {
         HttpURLConnection connection = null;
         try {
-            URI base = URI.create(baseUrl);
-            String urlPath = (base.getRawPath() == null ? "" : base.getRawPath()) + path;
-            URI endpoint = new URI("https", base.getRawAuthority(), urlPath,
-                    path.contains("?") ? path.substring(path.indexOf('?') + 1) : null, null);
+            URI endpoint = URI.create(baseUrl + path);
+            if (!"https".equalsIgnoreCase(endpoint.getScheme())) {
+                throw new IllegalArgumentException("HTTPS is required");
+            }
             connection = (HttpURLConnection) endpoint.toURL().openConnection();
             connection.setInstanceFollowRedirects(false);
             connection.setRequestMethod(method);
