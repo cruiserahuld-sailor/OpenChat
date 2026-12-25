@@ -69,7 +69,7 @@ public final class ChatActivity extends Activity {
             send.setEnabled(false);
         } else {
             try {
-                GenerativeModel ai=FirebaseAI.getInstance(GenerativeBackend.googleAI()).generativeModel("gemini-2.5-flash");
+                GenerativeModel ai=FirebaseAI.getInstance(GenerativeBackend.googleAI()).generativeModel("gemini-3.8-flash");
                 model=GenerativeModelFutures.from(ai);
                 if(transcript.isEmpty()) bubble("SAILOR ONE","Hi! I'm ready to help with Hotel Department and onboard retail applications. Tell me about a vacancy, recruiter message, assessment or follow-up. I won't claim an application was submitted unless you confirm it.",false);
             } catch(Exception e) {
@@ -128,7 +128,7 @@ public final class ChatActivity extends Activity {
             return "API KEY / PROJECT CONFIGURATION: Firebase rejected the project's API key. Check that the Android app is registered under the same Firebase project and that the key permits Firebase AI Logic. Do not paste keys into chat.";
         }
         if (detail.contains("app_check") || detail.contains("app check") || detail.contains("403") || detail.contains("permission_denied")) {
-            return "APP CHECK / PERMISSION: Google rejected this app's request. Check Firebase AI Logic access and whether this debug app's App Check token is registered in Firebase Console. Do not disable security enforcement as a workaround.";
+            return "APP CHECK / PERMISSION: Google rejected the request before it reached Gemini. For this debug APK, register the current device's App Check debug secret: Android Logcat > DebugAppCheckProvider, then Firebase Console > Security > App Check > Apps > com.zeus.openchat > Manage debug tokens. Also verify AI Services > AI Logic is set to Gemini Developer API and both required APIs are enabled. Restart the app after registering the token. Do not disable App Check.";
         }
         if (detail.contains("failed_precondition") || detail.contains("service_disabled") || detail.contains("not enabled") || detail.contains("generative language")) {
             return "FIREBASE AI LOGIC SETUP: The Gemini Developer API / Firebase AI Logic may not be enabled for this Firebase project. Enable the no-cost Gemini Developer API path in Firebase Console; do not enable billing.";
