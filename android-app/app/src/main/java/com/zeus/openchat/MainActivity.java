@@ -191,8 +191,18 @@ public final class MainActivity extends Activity {
         card("ROHI Global Services · Guest Relations","Interview recorded in your tracker for 10 May 2027 at 10:00 AM. An earlier-slot request was sent on 21 Dec 2026.");
         card("Air Borne Recruiting · Candidate registration","Registration acknowledgement found · 20 Dec 2026. This is a recruiter registration, not a confirmed employer application.");
         card("Live sync status","Gmail OAuth is not connected in this Android build yet. The secure backend now supports duplicate-safe message evidence and owner-reviewed application updates. Until Google grants read-only Gmail access, this remains a snapshot.");
-        body.addView(btn("REFRESH MAIL EVIDENCE & REVIEW QUEUE",false,()->loadMailReview(body)),new LinearLayout.LayoutParams(-1,dp(50)));
-        loadMailReview(body);
+        LinearLayout reviewTarget = body;
+        Button refreshReview = btn("REFRESH MAIL EVIDENCE & REVIEW QUEUE", false, () -> {});
+        reviewTarget.addView(refreshReview, new LinearLayout.LayoutParams(-1, dp(50)));
+        final int reviewStart = reviewTarget.getChildCount();
+        refreshReview.setOnClickListener(v -> {
+            if (body != reviewTarget) return;
+            while (reviewTarget.getChildCount() > reviewStart) {
+                reviewTarget.removeViewAt(reviewStart);
+            }
+            loadMailReview(reviewTarget);
+        });
+        loadMailReview(reviewTarget);
     }
 
     private void loadMailReview(LinearLayout target) {
