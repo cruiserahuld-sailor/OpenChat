@@ -129,7 +129,6 @@ public final class MainActivity extends Activity {
         gap(8);body.addView(btn("EXPORT MY BACKUP",false,this::exportBackup),new LinearLayout.LayoutParams(-1,dp(50)));
         gap(7);body.addView(btn("BACK UP TO MY PRIVATE CLOUD",false,this::confirmCloudBackup),new LinearLayout.LayoutParams(-1,dp(50)));
         gap(7);body.addView(btn("RESTORE FROM MY PRIVATE CLOUD",false,this::restoreCloudBackup),new LinearLayout.LayoutParams(-1,dp(50)));
-        gap(7);body.addView(btn("RESTORE FROM MY PRIVATE CLOUD",false,this::restoreCloudBackup),new LinearLayout.LayoutParams(-1,dp(50)));
     }
     private void status(long id,String[] stages){new AlertDialog.Builder(this).setTitle("Move application to stage").setItems(stages,(d,n)->{db.status(id,stages[n]);records();}).show();}
     private void delete(long id){new AlertDialog.Builder(this).setTitle("Delete opportunity?").setMessage("This removes the record from this phone.").setNegativeButton("CANCEL",null).setPositiveButton("DELETE",(d,w)->{db.remove(id);records();}).show();}
@@ -146,6 +145,7 @@ public final class MainActivity extends Activity {
         gap(8);
         body.addView(btn("CONNECT SECURE ACCOUNT",false,this::connectSecureAccount),new LinearLayout.LayoutParams(-1,dp(50)));
         gap(7);body.addView(btn("BACK UP TO MY PRIVATE CLOUD",false,this::confirmCloudBackup),new LinearLayout.LayoutParams(-1,dp(50)));
+        gap(7);body.addView(btn("RESTORE FROM MY PRIVATE CLOUD",false,this::restoreCloudBackup),new LinearLayout.LayoutParams(-1,dp(50)));
         card("Secure account status","Optional Firebase sign-in is user-triggered. It creates or reuses an anonymous Firebase identity and does not upload your local job records.");
     }
     private void confirmCloudBackup(){
