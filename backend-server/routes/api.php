@@ -4,6 +4,7 @@ use App\Http\Api\Controllers\MessageController;
 use App\Http\Controllers\SailorAiController;
 use App\Http\Controllers\SailorExecutionController;
 use App\Http\Controllers\SailorMemoryController;
+use App\Http\Controllers\SailorMailController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
