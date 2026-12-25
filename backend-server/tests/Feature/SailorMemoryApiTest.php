@@ -116,6 +116,40 @@ class SailorMemoryApiTest extends TestCase
         ]);
     }
 
+
+    public function test_ai_context_includes_only_explicitly_shared_application_records(): void
+    {
+        $this->postJson('/api/sailor/v1/applications/upsert', [
+            'employer' => 'MSC Cruises',
+            'role' => 'Cruise Ambassador',
+            'status' => 'applied',
+            'status_basis' => 'user_reported',
+            'notes' => 'ATS receipt pending.',
+            'ai_context_allowed' => true,
+        ])->assertOk();
+
+        $router = \\Mockery::mock(FreeAiRouter::class);
+        $router->shouldReceive('respond')
+            ->once()
+            ->withArgs(function ($prompt, $task) {
+                return str_contains($prompt, 'MSC Cruises')
+                    && str_contains($prompt, 'Cruise Ambassador')
+                    && $task === 'general';
+            })
+            ->andReturn([
+                'text' => 'Your MSC Cruise Ambassador application is recorded as user-reported Applied.',
+                'provider' => 'test',
+                'model' => 'fake',
+                'fallback_used' => false,
+                'memory_source' => 'sailor_one_database',
+            ]);
+        $this->app->instance(FreeAiRouter::class, $router);
+
+        $this->postJson('/api/sailor/v1/ai/respond', [
+            'prompt' => 'What applications do I have?',
+        ])->assertOk()->assertJsonPath('application_records_used', 1);
+    }
+
     public function test_new_memory_is_not_shared_with_ai_without_explicit_opt_in(): void
     {
         $this->postJson('/api/sailor/v1/memory/upsert', [
