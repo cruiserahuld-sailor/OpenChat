@@ -41,6 +41,10 @@ class AuthenticateFirebaseOwner
 
     private function verifyToken(string $token, string $projectId): ?array
     {
+        if (strlen($token) > 8192) {
+            return null;
+        }
+
         $parts = explode('.', $token);
         if (count($parts) !== 3) {
             return null;
@@ -50,7 +54,12 @@ class AuthenticateFirebaseOwner
         $header = $this->decodeJson($encodedHeader);
         $claims = $this->decodeJson($encodedPayload);
 
-        if (($header['alg'] ?? null) !== 'RS256' || empty($header['kid']) || !is_array($claims)) {
+        if (($header['alg'] ?? null) !== 'RS256'
+            || !isset($header['kid'])
+            || !is_string($header['kid'])
+            || $header['kid'] === ''
+            || strlen($header['kid']) > 128
+            || !is_array($claims)) {
             return null;
         }
 
@@ -76,14 +85,16 @@ class AuthenticateFirebaseOwner
             return null;
         }
 
-        $certificates = Cache::remember(
-            'sailor.firebase.securetoken.certs.' . $projectId,
-            now()->addMinutes(50),
-            function () {
-                $response = Http::timeout(5)->acceptJson()->get(self::CERT_URL);
-                return $response->successful() ? $response->json() : null;
+        $cacheKey = 'sailor.firebase.securetoken.certs.' . $projectId;
+        $certificates = Cache::get($cacheKey);
+        if (!is_array($certificates)) {
+            $response = Http::timeout(5)->acceptJson()->get(self::CERT_URL);
+            if (!$response->successful() || !is_array($response->json())) {
+                return null;
             }
-        );
+            $certificates = $response->json();
+            Cache::put($cacheKey, $certificates, now()->addMinutes(50));
+        }
 
         $certificate = is_array($certificates) ? ($certificates[$header['kid']] ?? null) : null;
         if (!is_string($certificate) || $certificate === '') {
