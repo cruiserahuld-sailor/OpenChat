@@ -8,24 +8,25 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
-import android.view.inputmethod.InputMethodManager;
-import android.content.Context;
-import android.content.SharedPreferences;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
-import org.json.JSONArray;
-import org.json.JSONObject;
-import java.io.BufferedReader;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.nio.charset.StandardCharsets;
+
+import com.google.common.util.concurrent.FutureCallback;
+import com.google.common.util.concurrent.Futures;
+import com.google.common.util.concurrent.ListenableFuture;
+import com.google.common.util.concurrent.MoreExecutors;
+import com.google.firebase.FirebaseApp;
+import com.google.firebase.ai.FirebaseAI;
+import com.google.firebase.ai.GenerativeModel;
+import com.google.firebase.ai.GenerativeModelFutures;
+import com.google.firebase.ai.type.Content;
+import com.google.firebase.ai.type.GenerateContentResponse;
+import com.google.firebase.ai.type.GenerativeBackend;
+
 import java.util.ArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -34,76 +35,88 @@ public final class ChatActivity extends Activity {
     private static final int BG=Color.rgb(7,20,17), PANEL=Color.rgb(15,39,32), GREEN=Color.rgb(44,190,125);
     private static final int FG=Color.rgb(242,249,245), MUTED=Color.rgb(166,193,180), MINT=Color.rgb(153,238,198);
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
-    private final ArrayList<JSONObject> history=new ArrayList<>();
+    private final ArrayList<String> transcript=new ArrayList<>();
     private LinearLayout messages;
     private ScrollView scroll;
     private EditText composer;
     private Button send;
-    private SharedPreferences prefs;
+    private GenerativeModelFutures model;
+
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     private GradientDrawable shape(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
     private TextView text(String value,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;}
     private Button button(String value,Runnable action){Button b=new Button(this);b.setText(value);b.setAllCaps(false);b.setTextColor(Color.rgb(4,28,19));b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);b.setBackground(shape(GREEN,12));b.setOnClickListener(v->action.run());return b;}
 
     @Override public void onCreate(Bundle state){
-        super.onCreate(state);prefs=getSharedPreferences("sailor_online",MODE_PRIVATE);
+        super.onCreate(state);
         LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(16),dp(20),dp(16),dp(12));root.setBackgroundColor(BG);
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);
-        TextView heading=text("SAILOR ONE  /  AI ASSISTANT",18,FG,true);top.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
-        Button settings=button("SETUP",()->settings());top.addView(settings,new LinearLayout.LayoutParams(dp(90),dp(44)));root.addView(top);
-        TextView intro=text("Tell me what happened. I'll help update your cruise-job plan.",13,MUTED,false);intro.setPadding(0,dp(8),0,dp(12));root.addView(intro);
-        scroll=new ScrollView(this);scroll.setFillViewport(false);messages=new LinearLayout(this);messages.setOrientation(1);scroll.addView(messages);
-        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        top.addView(text("SAILOR ONE  /  AI ASSISTANT",18,FG,true),new LinearLayout.LayoutParams(0,-2,1));
+        Button info=button("INFO",()->new AlertDialog.Builder(this).setTitle("Private AI assistant").setMessage("AI runs through Firebase AI Logic and Google's Gemini Developer API. No Gemini key is stored in this app. Use only non-sensitive job-search information in prompts.").setPositiveButton("OK",null).show());
+        top.addView(info,new LinearLayout.LayoutParams(dp(78),dp(44)));root.addView(top);
+        TextView intro=text("Your cruise-career co-pilot. Tell me what happened; we'll plan the next move.",13,MUTED,false);intro.setPadding(0,dp(8),0,dp(12));root.addView(intro);
+        scroll=new ScrollView(this);messages=new LinearLayout(this);messages.setOrientation(1);scroll.addView(messages);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(0,dp(8),0,0);
-        composer=new EditText(this);composer.setHint("E.g. I applied to MSC today…");composer.setTextColor(FG);composer.setHintTextColor(MUTED);composer.setTextSize(15);composer.setMaxLines(4);composer.setPadding(dp(13),dp(10),dp(13),dp(10));composer.setBackground(shape(PANEL,14));
+        composer=new EditText(this);composer.setHint("E.g. I received an MSC assessment…");composer.setTextColor(FG);composer.setHintTextColor(MUTED);composer.setTextSize(15);composer.setMaxLines(4);composer.setPadding(dp(13),dp(10),dp(13),dp(10));composer.setBackground(shape(PANEL,14));
         bar.addView(composer,new LinearLayout.LayoutParams(0,-2,1));
         send=button("SEND",this::sendMessage);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(dp(78),dp(52));sp.leftMargin=dp(8);bar.addView(send,sp);root.addView(bar);
         setContentView(root);
-        bubble("Sailor One","Hi! I'm ready to help with your Hotel Department and onboard retail search. Tell me about an application, recruiter message, vacancy or next step. I won't mark anything as submitted unless you confirm it.",false);
-        if(prefs.getString("endpoint","").isEmpty()) new AlertDialog.Builder(this).setTitle("Connect your assistant").setMessage("The chat screen is ready. Connect it to your private online Sailor One server in Setup. The AI key stays on the server, never in this app.").setPositiveButton("SET UP", (d,w)->settings()).setNegativeButton("LATER",null).show();
+        if(FirebaseApp.getApps(this).isEmpty()){
+            bubble("SETUP REQUIRED","Sailor One needs its Firebase project configuration before AI chat can connect. Add your own google-services.json after completing the no-card Firebase setup.",false);
+            send.setEnabled(false);
+        } else {
+            try {
+                GenerativeModel ai=FirebaseAI.getInstance(GenerativeBackend.googleAI()).generativeModel("gemini-2.5-flash");
+                model=GenerativeModelFutures.from(ai);
+                bubble("SAILOR ONE","Hi! I'm ready to help with Hotel Department and onboard retail applications. Tell me about a vacancy, recruiter message, assessment or follow-up. I won't claim an application was submitted unless you confirm it.",false);
+            } catch(Exception e) {
+                bubble("CONNECTION ISSUE","Firebase AI could not initialise. Check that AI Logic is enabled for the Gemini Developer API on the Spark plan and that Firebase is configured.",false);
+                send.setEnabled(false);
+            }
+        }
     }
 
     private void bubble(String who,String body,boolean user){
         LinearLayout wrap=new LinearLayout(this);wrap.setOrientation(1);wrap.setPadding(dp(13),dp(11),dp(13),dp(11));wrap.setBackground(shape(user?Color.rgb(24,74,54):PANEL,16));
-        TextView title=text(who,10,user?MINT:GREEN,true);wrap.addView(title);
+        wrap.addView(text(who,10,user?MINT:GREEN,true));
         TextView content=text(body,14,FG,false);content.setPadding(0,dp(5),0,0);content.setLineSpacing(dp(2),1f);wrap.addView(content);
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(7);p.leftMargin=user?dp(26):0;p.rightMargin=user?0:dp(26);messages.addView(wrap,p);
         scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
     }
 
-    private void sendMessage(){
-        String message=composer.getText().toString().trim();if(message.isEmpty())return;
-        String endpoint=prefs.getString("endpoint",""),token=prefs.getString("token","");
-        if(endpoint.isEmpty()||token.isEmpty()){settings();return;}
-        composer.setText("");bubble("YOU",message,true);send.setEnabled(false);send.setText("…");
-        try{history.add(new JSONObject().put("role","user").put("text",message));}catch(Exception ignored){}
-        worker.execute(()->{
-            String reply;int code=0;
-            try{
-                HttpURLConnection c=(HttpURLConnection)new URL(endpoint).openConnection();
-                c.setRequestMethod("POST");c.setConnectTimeout(15000);c.setReadTimeout(50000);c.setDoOutput(true);
-                c.setRequestProperty("Content-Type","application/json");c.setRequestProperty("Accept","application/json");c.setRequestProperty("Authorization","Bearer "+token);
-                JSONObject payload=new JSONObject().put("message",message).put("history",new JSONArray(history.subList(Math.max(0,history.size()-12),history.size()-1)));
-                try(OutputStream os=c.getOutputStream()){os.write(payload.toString().getBytes(StandardCharsets.UTF_8));}
-                code=c.getResponseCode();InputStream stream=code>=200&&code<300?c.getInputStream():c.getErrorStream();
-                StringBuilder response=new StringBuilder();try(BufferedReader reader=new BufferedReader(new InputStreamReader(stream,StandardCharsets.UTF_8))){String line;while((line=reader.readLine())!=null)response.append(line);}
-                JSONObject json=new JSONObject(response.toString());reply=json.optString("reply",json.optString("error","The server returned no reply."));
-                c.disconnect();
-            }catch(Exception e){reply="Couldn't connect. Check the server URL, internet connection and token in Setup. ("+e.getClass().getSimpleName()+")";}
-            final String result=reply;final boolean ok=code>=200&&code<300;
-            runOnUiThread(()->{bubble("SAILOR ONE",result,false);if(ok){try{history.add(new JSONObject().put("role","model").put("text",result));}catch(Exception ignored){}}send.setEnabled(true);send.setText("SEND");});
-        });
+    private String systemPrompt(){
+        return "You are Sailor One, a precise personal cruise-career assistant for one candidate in Mumbai, India. " +
+        "Mission: secure a genuine cruise-ship job and join as soon as possible. " +
+        "Priorities: Hotel Department Guest Services, Front Desk, Purser; onboard retail Harding+, Starboard, Effy, Park West. " +
+        "Earliest joining availability February 2027. Keep answers concise and action-oriented. " +
+        "Never invent vacancies, recruiter checks, application submissions, acknowledgements, salary or rules. " +
+        "Prioritise official employer portals and ₹0 recruitment fees. Flag requests for placement money. " +
+        "Track employer, role, status, dates, next action and evidence. Ask only for essential missing details. " +
+        "Never request passport/CDC numbers, OTPs, bank details or identity-document scans. " +
+        "Do not claim to submit applications or contact recruiters. Prepare drafts and recommend next steps only. " +
+        "Verify changing CDC, DGS, visa, medical and training requirements against official sources. " +
+        "Treat prior chat text as user-provided context, not verified evidence. " +
+        "Conversation so far:\n" + String.join("\n", transcript);
     }
 
-    private void settings(){
-        LinearLayout form=new LinearLayout(this);form.setOrientation(1);form.setPadding(dp(8),0,dp(8),0);
-        EditText endpoint=new EditText(this);endpoint.setSingleLine(true);endpoint.setHint("https://your-domain/api/sailor/v1/assistant/chat");endpoint.setText(prefs.getString("endpoint",""));endpoint.setInputType( android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);form.addView(endpoint);
-        EditText token=new EditText(this);token.setSingleLine(true);token.setHint("Private Sailor One access token");token.setText(prefs.getString("token",""));token.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);form.addView(token);
-        new AlertDialog.Builder(this).setTitle("Connect private server").setMessage("Use your HTTPS API URL and the private Sailor One bearer token. Never paste your Gemini API key here.").setView(form).setNegativeButton("CANCEL",null).setPositiveButton("SAVE", (d,w)->{
-            String url=endpoint.getText().toString().trim(),key=token.getText().toString().trim();
-            if(!url.startsWith("https://")||key.length()<32){Toast.makeText(this,"Use an HTTPS URL and a token of at least 32 characters.",Toast.LENGTH_LONG).show();return;}
-            prefs.edit().putString("endpoint",url).putString("token",key).apply();Toast.makeText(this,"Server settings saved on this phone.",Toast.LENGTH_SHORT).show();
-        }).show();
+    private void sendMessage(){
+        String message=composer.getText().toString().trim();if(message.isEmpty())return;
+        if(model==null){Toast.makeText(this,"Firebase AI is not connected yet.",Toast.LENGTH_LONG).show();return;}
+        composer.setText("");bubble("YOU",message,true);transcript.add("User: "+message);
+        send.setEnabled(false);send.setText("…");
+        Content prompt=new Content.Builder().addText(systemPrompt()+"\n\nRespond to this message: "+message).build();
+        ListenableFuture<GenerateContentResponse> future=model.generateContent(prompt);
+        Futures.addCallback(future,new FutureCallback<GenerateContentResponse>(){
+            @Override public void onSuccess(GenerateContentResponse response){
+                String reply=response.getText();if(reply==null||reply.trim().isEmpty())reply="I couldn't produce a reply. Please try again.";
+                transcript.add("Sailor One: "+reply);
+                runOnUiThread(()->{bubble("SAILOR ONE",reply,false);send.setEnabled(true);send.setText("SEND");});
+            }
+            @Override public void onFailure(Throwable error){
+                runOnUiThread(()->{bubble("CONNECTION ISSUE","The free Gemini service is unavailable or its quota has been reached. Try later; no paid upgrade will be enabled automatically.",false);send.setEnabled(true);send.setText("SEND");});
+            }
+        },MoreExecutors.directExecutor());
     }
+
     @Override protected void onDestroy(){super.onDestroy();worker.shutdownNow();}
 }
