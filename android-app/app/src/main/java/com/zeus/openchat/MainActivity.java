@@ -147,12 +147,21 @@ public final class MainActivity extends Activity {
         public void onUpgrade(SQLiteDatabase d,int o,int n){}
         void insert(String co,String ro,String de,String li,String lo,String so,String ap,String no){insertWithStatus(co,ro,de,li,lo,so,ap,no,"Interested");}
         private void insertWithStatus(String co,String ro,String de,String li,String lo,String so,String ap,String no,String status){ContentValues v=new ContentValues();v.put("company",co.trim());v.put("role",ro.trim());v.put("department",de.trim());v.put("cruise_line",li.trim());v.put("location",lo.trim());v.put("source_url",so.trim());v.put("apply_url",ap.trim());v.put("status",status);v.put("notes",no.trim());v.put("created_at",System.currentTimeMillis());getWritableDatabase().insertOrThrow("opportunities",null,v);}
+        private void insertIfMissing(String co,String ro,String de,String li,String lo,String so,String ap,String no,String status){
+            Cursor existing=getReadableDatabase().rawQuery("SELECT 1 FROM opportunities WHERE company=? AND role=? LIMIT 1",new String[]{co,ro});
+            boolean found=existing.moveToFirst();existing.close();
+            if(!found)insertWithStatus(co,ro,de,li,lo,so,ap,no,status);
+        }
         void seedDocumentedPipelineIfEmpty(){
-            if(count()>0)return;
+            if(count()>0){
+                insertIfMissing("MSC Cruises","Cruise Ambassador","Guest Services / Guest Experience","MSC Cruises","Shipboard","https://careers.msccruises.com/","https://careers.msccruises.com/","Candidate reports application submitted using a CV prepared externally (Claude). Record as user-reported Applied on 25 Dec 2026; employer acknowledgement / ATS receipt not yet verified. Await screening. Do not duplicate this application.","Applied");
+                return;
+            }
             insertWithStatus("Royal Caribbean","Guest Services Officer","Hotel Department","Royal Caribbean","Shipboard","https://rclctrac.com/","https://rclctrac.com/","Previously submitted through C-TRAC. SeaTrack/C-TRAC is the application channel, not a separate employer. Awaiting employer response.","Applied");
             insertWithStatus("Royal Caribbean","Shore Excursions Staff","Guest Activities","Royal Caribbean","Shipboard","https://rclctrac.com/","https://rclctrac.com/","Previously recorded as submitted. Keep grouped under Royal Caribbean; do not count SeaTrack separately.","Applied");
             insertWithStatus("MSC Cruises","Bike Leader","Onboard Activities","MSC Cruises","Shipboard","","","Application acknowledgement received 24 Dec 2026; Talent Acquisition says application is under review.","Applied");
             insertWithStatus("MSC Cruises","Assistant Bike Leader","Onboard Activities","MSC Cruises","Shipboard","","","Separate application acknowledgement received 24 Dec 2026; Talent Acquisition says application is under review.","Applied");
+            insertWithStatus("MSC Cruises","Cruise Ambassador","Guest Services / Guest Experience","MSC Cruises","Shipboard","https://careers.msccruises.com/","https://careers.msccruises.com/","Candidate reports application submitted using a CV prepared externally (Claude). Record as user-reported Applied on 25 Dec 2026; employer acknowledgement / ATS receipt not yet verified. Await screening. Do not duplicate this application.","Applied");
             insertWithStatus("Explora Journeys","Assistant Retail Manager","Retail","Explora Journeys","Shipboard","https://careers.msccruises.com/","https://careers.msccruises.com/","Application confirmed in the user's recruitment tracker. Awaiting response.","Applied");
             insertWithStatus("Margaritaville at Sea","Guest Services Associate","Hotel Department","Margaritaville at Sea","Shipboard","","","Application and verification forms were submitted. Awaiting response / next assessment instructions.","Applied");
             insertWithStatus("Park West Gallery","Art Sales Associate","Onboard Retail / Art","Park West Gallery","Shipboard","","","ATS submission was recorded in the recruitment tracker; verify current portal acknowledgement.","Applied");
