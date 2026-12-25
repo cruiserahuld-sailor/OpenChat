@@ -78,4 +78,5 @@ Route::prefix('sailor/v1/mobile')->middleware(['sailor.firebase.owner', 'throttl
     Route::post('/mail/evidence', [SailorMailController::class, 'ingest']);
     Route::get('/mail/proposals', [SailorMailController::class, 'proposals']);
     Route::post('/mail/proposals/{id}/approve', [SailorMailController::class, 'approve']);
+    Route::post('/mail/proposals/{id}/reject', [SailorMailController::class, 'reject']);
 });
