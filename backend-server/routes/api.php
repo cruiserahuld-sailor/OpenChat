@@ -35,7 +35,10 @@ Route::prefix('sailor/v1')->middleware(['sailor.execution', 'throttle:30,1'])->g
     Route::post('/ai/usage', [SailorMemoryController::class, 'recordUsage']);
     Route::post('/ai/respond', [SailorAiController::class, 'respond']);
 
-    Route::get('/mail/evidence', [SailorMailController::class, 'evidence']);\n    Route::post('/mail/evidence', [SailorMailController::class, 'ingest']);\n    Route::get('/mail/proposals', [SailorMailController::class, 'proposals']);\n    Route::post('/mail/proposals/{id}/approve', [SailorMailController::class, 'approve']);
+    Route::get('/mail/evidence', [SailorMailController::class, 'evidence']);
+    Route::post('/mail/evidence', [SailorMailController::class, 'ingest']);
+    Route::get('/mail/proposals', [SailorMailController::class, 'proposals']);
+    Route::post('/mail/proposals/{id}/approve', [SailorMailController::class, 'approve']);
 });
 
 // Mobile API: Firebase ID token + configured single-owner UID are required.
