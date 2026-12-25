@@ -127,7 +127,7 @@ public final class ChatActivity extends Activity {
         }
         composer.setText("");bubble("YOU",message,true);transcript.add("User: "+message);
         send.setEnabled(false);send.setText("…");
-        Content prompt=new Content.Builder().addText(systemPrompt()+"\\n\\nRespond to this message: "+message).build();
+        Content prompt=new Content.Builder().addText(systemPrompt()+"\n\nRespond to this message: "+message).build();
         ListenableFuture<GenerateContentResponse> future=model.generateContent(prompt);
         Futures.addCallback(future,new FutureCallback<GenerateContentResponse>(){
             @Override public void onSuccess(GenerateContentResponse response){
