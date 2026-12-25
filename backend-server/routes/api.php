@@ -34,5 +34,5 @@ Route::prefix('sailor/v1')->middleware(['sailor.execution', 'throttle:30,1'])->g
     Route::get('/ai/providers', [SailorMemoryController::class, 'providerStates']);
     Route::post('/ai/providers/{provider}/success', [SailorMemoryController::class, 'providerSuccess']);
     Route::post('/ai/providers/{provider}/failure', [SailorMemoryController::class, 'providerFailure']);
-    Route::post('/ai/usage', [SailorMemoryController::class, 'recordUsage']);
+    Route::post('/ai/usage', [SailorMemoryController::class, 'recordUsage']);\n    Route::post('/ai/respond', [SailorAiController::class, 'respond']);
 });
