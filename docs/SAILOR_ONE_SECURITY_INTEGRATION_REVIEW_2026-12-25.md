@@ -88,3 +88,26 @@ Do not mark the mobile/backend integration complete until:
 ## Status
 
 Static review completed; Firebase-authenticated mobile route surface committed; backend CI passed (27 tests, 97 assertions). Live Firebase configuration, physical-device sign-in, Android/backend integration, and full original OpenChat regression/dynamic security testing remain open. No merge, deployment, paid service activation, external message or job application submission was performed.
+
+
+### Newly verified — browser widget and MCP use separate chat transports (browser history is not yet durable)
+
+Static source inspection on 2026-12-25:
+- `backend-server/resources/views/chat.blade.php` loads `/chat.js?v6` and calls `initializeChatWidget({ token, isFullScreen: true })`.
+- The compiled `backend-server/public/chat.js` configures Axios with the absolute base URL `http://localhost:8000/api`, sends the bot token as `X-Bot-Token`, loads `GET /chat/init`, and sends browser messages to `POST /chat/send`.
+- The widget's in-memory React message state uses objects shaped like `{ from: "user", type: "text" | "button" | "email" | "emoji", content: string }`; bot responses are rendered from `{ type: "text", response: { text } }`. The send path passes the current message object but does not include a `history` array. Its message state is therefore not restored after a page/widget reload by this code path.
+- `ChatbotController::getChatView()` queues a per-chatbot cookie named `chatbot_{UUID}` with a 20-character random value and a one-year lifetime when absent.
+- The browser widget API path is the Laravel `api` middleware group, which does not include the `web` group's `EncryptCookies` middleware. The current `MessageController::sendChat()` neither reads that cookie nor writes `ChatHistory` rows. The cookie's actual delivery on an embedded cross-origin widget is not proven: Axios is configured with an absolute origin and does not set `withCredentials` in the inspected bundle.
+- The MCP bridge uses a different endpoint, `POST /chat/{token}/send-message`, in the `web` routes, and supplies a stable 64-character `X-OpenChat-Session` header. The controller restores and writes history scoped by both chatbot ID and session ID. Passing MCP history tests must not be represented as browser-widget history persistence.
+
+Impact:
+- Durable history is implemented and CI-tested for the MCP bridge endpoint, but the original browser widget still has an independent non-persistent chat path. A page reload can lose the widget's displayed transcript, and browser messages are not currently recorded in `chat_histories` by `MessageController::sendChat()`.
+- Do not change the widget's history/session behavior until a browser-level test confirms the intended deployment topology, cookie delivery and encryption behavior. Do not assume cross-origin cookies are sent.
+
+Next safe implementation step:
+1. Add controller-level tests for the existing browser API's request/response contract and a proposed session transport.
+2. Choose an explicit browser session transport: preferably a server-issued opaque session ID returned by `chat/init` and sent in a dedicated header, or a carefully configured/decrypted cookie with verified same-site/credential behavior.
+3. Persist normalized user/bot turns in `ChatHistory` under the exact chatbot/session pair, while preserving the widget's current rendering schema and never trusting client-supplied history as authoritative.
+4. Add an integration/browser test for initial cookie or session issuance, send, page reload and restoration before changing production widget behavior.
+
+This is a static code-path finding only; no live browser session or cross-origin cookie test has been run.
