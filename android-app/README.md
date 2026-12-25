@@ -15,7 +15,7 @@ Sailor One is a private, local-first Android workspace focused on one user's cru
 - Application records cannot be deleted from the app. Stage changes remain available, and existing records are preserved during restore.
 
 ### Privacy and safety
-Records are stored in a private SQLite database in app storage. The manifest does not request INTERNET permission. Uninstalling the app or clearing its storage deletes local records; export backups periodically and protect them because notes and links may be sensitive. Do not store passport numbers, OTPs, bank details or identity-document scans in opportunity notes.
+Records are stored in a private SQLite database in app storage. The app requests INTERNET permission for Firebase AI chat and optional cloud backup. The local SQLite pipeline remains available without a network connection. Uninstalling the app or clearing its storage deletes local records; export backups periodically and protect them because notes and links may be sensitive. Do not store passport numbers, OTPs, bank details or identity-document scans in opportunity notes.
 
 A saved vacancy is not automatically verified. Safety guidance is not an automated government-register lookup. Check current official cruise-line careers pages and the Directorate General of Shipping before acting. Never pay a recruiter for placement.
 
