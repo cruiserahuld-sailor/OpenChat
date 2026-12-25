@@ -27,7 +27,9 @@ import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.OutputStream;
@@ -212,14 +214,14 @@ public final class MainActivity extends Activity {
             return;
         }
         new AlertDialog.Builder(this).setTitle("Back up your pipeline to Firebase?")
-            .setMessage("This uploads your saved employer names, roles, application stages, dates, source/application links and notes to your Firebase account, replacing the previous cloud snapshot. It does not upload chat transcripts or identity-document numbers. Anonymous sign-in may not be recoverable after app data is cleared or the app is reinstalled; do not rely on cloud backup alone. Keep a local JSON export too. Anyone with access to this Firebase account can access the backup.")
+            .setMessage("This merges your saved employer names, roles, application stages, dates, source/application links and notes with the previous cloud snapshot. Cloud-only applications are preserved; matching records use the current local version. It does not upload chat transcripts or identity-document numbers. Anonymous sign-in may not be recoverable after app data is cleared or the app is reinstalled; do not rely on cloud backup alone. Keep a local JSON export too. Anyone with access to this Firebase account can access the backup.")
             .setNegativeButton("CANCEL",null)
             .setPositiveButton("BACK UP NOW",(dialog,which)->uploadCloudBackup(user))
             .show();
     }
     private void uploadCloudBackup(FirebaseUser user){
         try{
-            JSONArray opportunities=new JSONArray();
+            JSONArray localOpportunities=new JSONArray();
             Cursor cursor=db.all();
             try{
                 while(cursor.moveToNext()){
@@ -230,32 +232,79 @@ public final class MainActivity extends Activity {
                         if("created_at".equals(column)) item.put(column,cursor.getLong(index));
                         else item.put(column,cursor.getString(index));
                     }
-                    opportunities.put(item);
+                    localOpportunities.put(item);
                 }
             }finally{cursor.close();}
-            JSONObject snapshot=new JSONObject();
-            snapshot.put("format_version",1);
-            snapshot.put("exported_at",System.currentTimeMillis());
-            snapshot.put("opportunities",opportunities);
-            String payload=snapshot.toString();
-            if(payload.getBytes(StandardCharsets.UTF_8).length>700*1024){
-                toast("Cloud backup stopped: your pipeline is too large for this single-file backup. Export a local JSON backup instead.");
-                return;
-            }
-            Map<String,Object> document=new HashMap<>();
-            document.put("format_version",1);
-            document.put("record_count",opportunities.length());
-            document.put("payload",payload);
-            document.put("updated_at",FieldValue.serverTimestamp());
             String path="users/"+user.getUid()+"/private/snapshot";
-            FirebaseFirestore.getInstance().document(path).set(document)
-                .addOnSuccessListener(unused->toast("Private cloud backup completed. Your local records were not changed."))
+            FirebaseFirestore.getInstance().document(path).get()
+                .addOnSuccessListener(previous->{
+                    try{
+                        JSONArray merged=new JSONArray();
+                        Set<String> seen=new HashSet<>();
+                        // Local versions are added first so current local stages win for duplicates.
+                        appendUniqueOpportunities(merged,seen,localOpportunities);
+                        if(previous.exists()){
+                            String previousPayload=previous.getString("payload");
+                            Long previousCount=previous.getLong("record_count");
+                            if(previousPayload==null||previousPayload.getBytes(StandardCharsets.UTF_8).length>700*1024){
+                                toast("Cloud backup was not overwritten: the previous snapshot could not be safely read.");
+                                return;
+                            }
+                            JSONObject previousRoot=new JSONObject(previousPayload);
+                            JSONArray previousItems=previousRoot.optJSONArray("opportunities");
+                            if(previousRoot.optInt("format_version",-1)!=1||previousItems==null||previousItems.length()>5000
+                                ||previousCount==null||previousCount.longValue()!=previousItems.length()){
+                                toast("Cloud backup was not overwritten: the previous snapshot failed validation.");
+                                return;
+                            }
+                            appendUniqueOpportunities(merged,seen,previousItems);
+                        }
+                        if(merged.length()>5000){
+                            toast("Cloud backup stopped: the merged pipeline exceeds 5,000 records. Existing cloud data was preserved.");
+                            return;
+                        }
+                        JSONObject snapshot=new JSONObject();
+                        snapshot.put("format_version",1);
+                        snapshot.put("exported_at",System.currentTimeMillis());
+                        snapshot.put("opportunities",merged);
+                        String payload=snapshot.toString();
+                        if(payload.getBytes(StandardCharsets.UTF_8).length>700*1024){
+                            toast("Cloud backup stopped: the merged pipeline is too large. Existing cloud data was preserved.");
+                            return;
+                        }
+                        Map<String,Object> document=new HashMap<>();
+                        document.put("format_version",1);
+                        document.put("record_count",merged.length());
+                        document.put("payload",payload);
+                        document.put("updated_at",FieldValue.serverTimestamp());
+                        FirebaseFirestore.getInstance().document(path).set(document)
+                            .addOnSuccessListener(unused->toast("Cloud backup merged. "+merged.length()+" records retained; local applications were not deleted."))
+                            .addOnFailureListener(error->new AlertDialog.Builder(this)
+                                .setTitle("Cloud backup unavailable")
+                                .setMessage("Your local records are safe. Firebase did not accept the merged backup. Existing cloud data was not changed.")
+                                .setPositiveButton("OK",null).show());
+                    }catch(Exception error){
+                        toast("Cloud backup merge failed safely. The previous cloud snapshot was not overwritten.");
+                    }
+                })
                 .addOnFailureListener(error->new AlertDialog.Builder(this)
                     .setTitle("Cloud backup unavailable")
-                    .setMessage("Your local records are safe. Firebase did not accept the backup. Check that Cloud Firestore is enabled, your rules are deployed and your account is signed in. No billing upgrade is required or recommended.")
+                    .setMessage("Could not read the previous cloud snapshot, so Sailor One did not overwrite it. Your local records remain safe.")
                     .setPositiveButton("OK",null).show());
         }catch(Exception error){
             toast("Could not prepare cloud backup. Your local records remain unchanged.");
+        }
+    }
+    private void appendUniqueOpportunities(JSONArray target,Set<String> seen,JSONArray source) throws Exception{
+        for(int i=0;i<source.length();i++){
+            JSONObject item=source.optJSONObject(i);
+            if(item==null) continue;
+            String company=item.optString("company","").trim();
+            String role=item.optString("role","").trim();
+            String location=item.optString("location","").trim();
+            if(company.isEmpty()||role.isEmpty()) continue;
+            String key=company.toLowerCase(java.util.Locale.ROOT)+"|"+role.toLowerCase(java.util.Locale.ROOT)+"|"+location.toLowerCase(java.util.Locale.ROOT);
+            if(seen.add(key)) target.put(item);
         }
     }
     private void restoreCloudBackup(){
