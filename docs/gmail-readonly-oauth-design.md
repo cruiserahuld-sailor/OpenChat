@@ -20,7 +20,7 @@ Gmail is optional and remains disconnected until the owner configures a Google O
 
 ## Sync scope
 
-Read message metadata and bounded snippets only as needed for recruitment triage. Use Gmail history cursors or bounded recent-message pagination with a durable cursor and backoff. Store the Gmail message ID, thread ID, received time, sender, subject, labels, classification and evidence reference. Do not fetch attachments by default. Do not send or modify messages.
+The current sync endpoint refreshes the access token server-side, then queries up to 50 messages from the last 30 days in the Primary category using recruitment-related search terms. It requests only message metadata and bounded snippets, stores message ID/thread ID/received time/sender/subject/labels/classification, and uses the unique provider+mailbox+message ID key to make repeated scans idempotent. It stores Gmail's latest history ID as a checkpoint but currently performs a bounded recent-message rescan rather than incremental History API traversal. If Gmail returns a next-page token or any message fetch fails, the response is marked partial. Do not fetch attachments. Do not send or modify messages.
 
 ## Configuration gate
 
@@ -42,4 +42,4 @@ The branch now includes a Laravel authorization foundation (not yet deployed or 
 - Disconnect deletes the stored connection. Status explicitly reports that message sync is not enabled.
 - Configuration keys are documented in `.env.example`; no credentials are committed.
 
-Feature tests cover state hashing/expiry/replay/denial, scope enforcement, mailbox verification, encrypted refresh-token storage, status and disconnect. CI has not yet validated this implementation. Live sync, token refresh, mobile UI wiring, and owner consent remain outstanding. Do not call Gmail connected until the owner has configured a private Google OAuth web client, deployed HTTPS backend, run migrations, and completed consent.
+Feature tests cover state hashing/expiry/replay/denial, owner binding, scope enforcement, mailbox verification, encrypted refresh-token storage, status/disconnect, refresh-token revocation, bounded metadata sync and duplicate-safe ingestion. Backend server tests passed on commit `dabfb75b95714d84132d8ebb9dd69a969e1f5653` (59 tests, 303 assertions). The separate Sailor One Backend CI workflow is still running at the time of this update. Mobile UI wiring, production OAuth configuration, deployed HTTPS backend and owner consent remain outstanding. Do not call Gmail live until the owner has configured a private Google OAuth web client, deployed HTTPS backend, run migrations, and completed consent.
