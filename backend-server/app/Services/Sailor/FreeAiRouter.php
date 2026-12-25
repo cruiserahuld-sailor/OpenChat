@@ -88,7 +88,7 @@ class FreeAiRouter
     {
         $url = rtrim($p['base_url'], '/') . '/models/' . rawurlencode($p['model']) . ':generateContent';
         $response = Http::timeout(config('sailor_ai.timeout_seconds', 25))
-            ->acceptJson()->withQueryParameters(['key' => $p['api_key']])
+            ->acceptJson()->withOptions(['query' => ['key' => $p['api_key']]])
             ->post($url, [
                 'contents' => [['role' => 'user', 'parts' => [['text' => $prompt]]]],
                 'generationConfig' => ['maxOutputTokens' => config('sailor_ai.max_output_tokens', 1200)],
@@ -124,10 +124,17 @@ class FreeAiRouter
 
     private function classify(Throwable $error): string
     {
-        $status = method_exists($error, 'response') ? $error->response?->status() : null;
-        if ($status === 429) return 'rate_limited';
-        if (in_array($status, [402, 403], true)) return 'quota_exhausted';
-        if ($status && $status >= 500) return 'provider_unavailable';
+        if ($error instanceof \\Illuminate\\Http\\Client\\RequestException) {
+            $response = $error->response;
+            $status = $response->status();
+            $body = strtolower($response->body());
+            if ($status === 429 && (str_contains($body, 'quota') || str_contains($body, 'resource_exhausted'))) {
+                return 'quota_exhausted';
+            }
+            if ($status === 429) return 'rate_limited';
+            if ($status >= 500) return 'provider_unavailable';
+            if (in_array($status, [401, 403], true)) return 'provider_unavailable';
+        }
         if (str_contains(strtolower($error->getMessage()), 'timed out')) return 'timeout';
         return 'unknown';
     }
