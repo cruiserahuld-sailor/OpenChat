@@ -156,7 +156,7 @@ public final class MainActivity extends Activity {
         LinearLayout hero=new LinearLayout(this);hero.setOrientation(1);hero.setPadding(dp(18),dp(19),dp(18),dp(19));hero.setBackground(shape(PANEL2,22));
         hero.addView(label("YOUR NEXT CHAPTER",10,true,MINT));TextView h=label("Get ship-ready.\nGet hired. Get onboard.",25,true,FG);h.setLineSpacing(dp(2),1f);LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,-2);hp.topMargin=dp(8);hero.addView(h,hp);
         TextView target=label("JOINING TARGET  ·  FEBRUARY 2027 ONWARD",11,true,GOLD);target.setPadding(0,dp(12),0,dp(12));hero.addView(target);
-        hero.addView(btn("+ FIND & SAVE AN OPPORTUNITY",true,this::add));
+        hero.addView(btn("+ FIND & SAVE AN OPPORTUNITY",true,this::discover));
         LinearLayout.LayoutParams refreshParams = new LinearLayout.LayoutParams(-1, dp(50));
         refreshParams.topMargin = dp(10);
         body.addView(btn("↻ REFRESH SAVED JOB FEED", false, this::refreshJobFeed), refreshParams);
@@ -167,8 +167,8 @@ public final class MainActivity extends Activity {
         LinearLayout stats=new LinearLayout(this);stats.setOrientation(0);
         stat(stats,""+db.count(),"SAVED LEADS");stat(stats,""+db.countStatus("Applied"),"APPLIED");stat(stats,""+db.countStatus("Interview"),"INTERVIEWS");
         p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(10);body.addView(stats,p);
-        pipelineChart();
-        card("APPLICATIONS ALREADY IN YOUR TRACKER",db.countStatus("Applied")+" submitted applications, "+db.countStatus("Assessment")+" in assessment, and "+db.countStatus("Interview")+" interview-stage records. Open My Pipeline to see each employer and role. These are historical records, not live vacancy claims.");
+        if(db.count()>0) pipelineChart();
+        card("PIPELINE SNAPSHOT",db.count()==0?"No applications have been added yet. Your tracker starts empty rather than inventing historical applications. Open Discover to browse sources or save a real opportunity.":db.countStatus("Applied")+" submitted applications, "+db.countStatus("Assessment")+" in assessment, and "+db.countStatus("Interview")+" interview-stage records. Open My Pipeline to see each employer and role. These are your saved records, not live vacancy claims.");
         card("Your target roles","HOTEL DEPARTMENT  ·  Guest Services · Front Desk · Reception · Purser\n\nONBOARD RETAIL  ·  Retail Sales · Effy · Harding+ · Starboard · Park West");
         card("Next best move",db.count()==0?"Save your first genuine vacancy from an official cruise-line or retail employer portal. Add the source and application link so you can act quickly.":"Open My Pipeline, check the next follow-up, and move every live application to its correct stage.");
         body.addView(btn("OPEN MY APPLICATION PIPELINE",false,this::records),new LinearLayout.LayoutParams(-1,dp(50)));
@@ -606,33 +606,101 @@ public final class MainActivity extends Activity {
     private void stat(LinearLayout row,String value,String caption){LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(11),dp(12),dp(7),dp(12));box.setBackground(shape(PANEL,14));box.addView(label(value,23,true,GREEN));box.addView(label(caption,9,true,MUTED));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMargins(dp(3),0,dp(3),0);row.addView(box,p);}
     private EditText input(String hint,int type){EditText e=new EditText(this);e.setHint(hint);e.setTextColor(Color.rgb(24,43,35));e.setHintTextColor(Color.rgb(119,145,132));e.setTextSize(15);e.setSingleLine(type!= (InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE));e.setInputType(type);return e;}
     private void add(){
-        LinearLayout f=new LinearLayout(this);f.setOrientation(1);f.setPadding(dp(12),dp(3),dp(12),dp(3));
+        screen("Add a real opportunity to your pipeline");
+        card("START WITH TWO DETAILS","Enter the employer and exact role first. Add the official source link and follow-up information under optional details. Saving here never submits a job application.");
+        TextView requiredHeading=label("REQUIRED DETAILS",11,true,MINT);
+        requiredHeading.setPadding(0,dp(12),0,dp(5));
+        body.addView(requiredHeading);
         EditText company=input("Employer / cruise line *",InputType.TYPE_CLASS_TEXT);
-        EditText role=input("Role title *",InputType.TYPE_CLASS_TEXT);
-        EditText dept=input("Department (Hotel / Guest Services / Retail)",InputType.TYPE_CLASS_TEXT);
+        EditText role=input("Exact role title *",InputType.TYPE_CLASS_TEXT);
+        addFormField("Employer / cruise line",company);
+        addFormField("Role title",role);
+
+        LinearLayout optional=new LinearLayout(this);
+        optional.setOrientation(1);
+        optional.setVisibility(View.GONE);
+        TextView optionalHeading=label("OPTIONAL DETAILS",11,true,MINT);
+        optionalHeading.setPadding(0,dp(12),0,dp(5));
+        optional.addView(optionalHeading);
+        EditText dept=input("Department (Guest Services / Front Desk / Retail etc.)",InputType.TYPE_CLASS_TEXT);
         EditText brand=input("Cruise line / retail brand",InputType.TYPE_CLASS_TEXT);
         EditText location=input("Ship / joining port / location",InputType.TYPE_CLASS_TEXT);
-        EditText source=input("Official vacancy source URL",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
-        EditText apply=input("Direct application URL",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
-        EditText closing=input("Closing date / follow-up date",InputType.TYPE_CLASS_TEXT);
-        EditText notes=input("Contact name, requirements and notes",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-        EditText[] es={company,role,dept,brand,location,source,apply,closing,notes};
-        for(EditText e:es){f.addView(e,new LinearLayout.LayoutParams(-1,dp(58)));}
-        ScrollView sc=new ScrollView(this);sc.addView(f);
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Save your opportunity").setView(sc).setNegativeButton("CANCEL",null).setPositiveButton("SAVE LEAD",(d,w)->{
+        EditText source=input("Official vacancy source URL (HTTPS)",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
+        EditText apply=input("Direct application URL (HTTPS)",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
+        EditText closing=input("Closing date / next follow-up date",InputType.TYPE_CLASS_TEXT);
+        EditText notes=input("Contact, requirements and notes",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        addFormField(optional,"Department",dept);
+        addFormField(optional,"Cruise line / retail brand",brand);
+        addFormField(optional,"Ship / joining port / location",location);
+        addFormField(optional,"Official vacancy source URL",source);
+        addFormField(optional,"Direct application URL",apply);
+        addFormField(optional,"Closing / follow-up date",closing);
+        addFormField(optional,"Notes",notes);
+
+        Button detailsToggle=btn("SHOW OPTIONAL DETAILS",false,()->{
+            boolean expanded=optional.getVisibility()==View.VISIBLE;
+            optional.setVisibility(expanded?View.GONE:View.VISIBLE);
+            detailsToggleText(optional,expanded);
+        });
+        body.addView(detailsToggle,new LinearLayout.LayoutParams(-1,dp(46)));
+        body.addView(optional,new LinearLayout.LayoutParams(-1,-2));
+        gap(12);
+        body.addView(btn("SAVE TO MY PIPELINE",true,()->{
             String companyValue=company.getText().toString().trim();
             String roleValue=role.getText().toString().trim();
             String locationValue=location.getText().toString().trim();
             String sourceValue=source.getText().toString().trim();
             String applyValue=apply.getText().toString().trim();
-            if(companyValue.isEmpty()||roleValue.isEmpty()){toast("Employer and role are required.");return;}
-            if(!sourceValue.isEmpty()&&!SailorApiConfig.isValidHttpsUrl(sourceValue)){toast("Source URL must be a complete HTTPS address, for example https://careers.example.com/jobs.");return;}
-            if(!applyValue.isEmpty()&&!SailorApiConfig.isValidHttpsUrl(applyValue)){toast("Application URL must be a complete HTTPS address.");return;}
-            if(db.hasDuplicate(companyValue,roleValue,locationValue,sourceValue)){toast("This opportunity already appears in your pipeline. No duplicate was added.");return;}
-            db.insert(companyValue,roleValue,dept.getText().toString(),brand.getText().toString(),locationValue,sourceValue,applyValue,closing.getText().toString()+"\n"+notes.getText().toString());
-            toast("Opportunity saved to your private pipeline.");records();
-        }).create();dialog.show();
+            if(companyValue.isEmpty()||roleValue.isEmpty()){
+                toast("Enter the employer and role title first.");return;
+            }
+            if(!sourceValue.isEmpty()&&!SailorApiConfig.isValidHttpsUrl(sourceValue)){
+                toast("Source URL must be a complete HTTPS address.");return;
+            }
+            if(!applyValue.isEmpty()&&!SailorApiConfig.isValidHttpsUrl(applyValue)){
+                toast("Application URL must be a complete HTTPS address.");return;
+            }
+            if(db.hasDuplicate(companyValue,roleValue,locationValue,sourceValue)){
+                toast("This opportunity is already in your pipeline. No duplicate was added.");return;
+            }
+            db.insert(companyValue,roleValue,dept.getText().toString(),brand.getText().toString(),
+                    locationValue,sourceValue,applyValue,closing.getText().toString()+"\\n"+notes.getText().toString());
+            toast("Saved locally. No application was submitted.");
+            records();
+        }),new LinearLayout.LayoutParams(-1,dp(50)));
+        gap(7);
+        body.addView(btn("CANCEL",false,this::records),new LinearLayout.LayoutParams(-1,dp(46)));
     }
+
+    private void addFormField(String title,EditText field){
+        addFormField(body,title,field);
+    }
+
+    private void addFormField(LinearLayout target,String title,EditText field){
+        TextView caption=label(title,12,true,FG);
+        caption.setPadding(0,dp(9),0,dp(4));
+        target.addView(caption);
+        field.setBackground(shape(Color.rgb(255,255,255),12));
+        field.setPadding(dp(12),dp(10),dp(12),dp(10));
+        field.setMinHeight(dp(50));
+        target.addView(field,new LinearLayout.LayoutParams(-1,dp(52)));
+    }
+
+    private void detailsToggleText(LinearLayout optional,boolean collapsed){
+        // Keep the optional section state obvious without moving or losing entered values.
+        View parent=(View)optional.getParent();
+        if(parent instanceof LinearLayout){
+            LinearLayout container=(LinearLayout)parent;
+            for(int i=0;i<container.getChildCount();i++){
+                View child=container.getChildAt(i);
+                if(child instanceof Button && "SHOW OPTIONAL DETAILS".contentEquals(((Button)child).getText())){
+                    ((Button)child).setText(collapsed?"SHOW OPTIONAL DETAILS":"HIDE OPTIONAL DETAILS");
+                    break;
+                }
+            }
+        }
+    }
+
     private void records(){
         screen("Your personal opportunity and application pipeline");
         body.addView(btn("+ SAVE A NEW OPPORTUNITY",true,this::add),new LinearLayout.LayoutParams(-1,dp(50)));
