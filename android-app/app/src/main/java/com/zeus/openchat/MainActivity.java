@@ -633,7 +633,7 @@ public final class MainActivity extends Activity {
         EditText location=input("Ship / joining port / location",InputType.TYPE_CLASS_TEXT);
         EditText source=input("Official vacancy source URL (HTTPS)",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
         EditText apply=input("Direct application URL (HTTPS)",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
-        EditText closing=input("Closing date / next follow-up date",InputType.TYPE_CLASS_TEXT);
+        EditText closing=input("Next follow-up date (YYYY-MM-DD)",InputType.TYPE_CLASS_DATETIME|InputType.TYPE_DATETIME_VARIATION_DATE);
         EditText notes=input("Contact, requirements and notes",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         addFormField(optional,"Department",dept);
         addFormField(optional,"Cruise line / retail brand",brand);
@@ -665,8 +665,10 @@ public final class MainActivity extends Activity {
             if(db.hasDuplicate(companyValue,roleValue,locationValue,sourceValue)){
                 toast("This opportunity is already in your pipeline. No duplicate was added.");return;
             }
+            long followUpAt=parseFollowUpDate(closing.getText().toString());
+            if(!closing.getText().toString().trim().isEmpty()&&followUpAt==0L){toast("Use the follow-up date format YYYY-MM-DD.");return;}
             db.insert(companyValue,roleValue,dept.getText().toString(),brand.getText().toString(),
-                    locationValue,sourceValue,applyValue,closing.getText().toString()+"\n"+notes.getText().toString());
+                    locationValue,sourceValue,applyValue,notes.getText().toString(),followUpAt);
             toast("Saved locally. No application was submitted.");
             records();
         }),new LinearLayout.LayoutParams(-1,dp(50)));
@@ -674,6 +676,14 @@ public final class MainActivity extends Activity {
         body.addView(btn("CANCEL",false,this::records),new LinearLayout.LayoutParams(-1,dp(46)));
     }
 
+    private long parseFollowUpDate(String value){
+        String trimmed=value==null?"":value.trim();
+        if(trimmed.isEmpty())return 0L;
+        try{
+            return java.time.LocalDate.parse(trimmed,java.time.format.DateTimeFormatter.ISO_LOCAL_DATE)
+                    .atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli();
+        }catch(java.time.format.DateTimeParseException invalid){return 0L;}
+    }
     private void addFormField(String title,EditText field){
         addFormField(body,title,field);
     }
@@ -717,16 +727,18 @@ public final class MainActivity extends Activity {
             String company=c.getString(c.getColumnIndexOrThrow("company")),role=c.getString(c.getColumnIndexOrThrow("role")),status=c.getString(c.getColumnIndexOrThrow("status"));
             String dept=c.getString(c.getColumnIndexOrThrow("department")),brand=c.getString(c.getColumnIndexOrThrow("cruise_line")),loc=c.getString(c.getColumnIndexOrThrow("location"));
             String notes=c.getString(c.getColumnIndexOrThrow("notes")),src=c.getString(c.getColumnIndexOrThrow("source_url")),apply=c.getString(c.getColumnIndexOrThrow("apply_url"));
+            long followUpAt=c.isNull(c.getColumnIndexOrThrow("follow_up_at"))?0L:c.getLong(c.getColumnIndexOrThrow("follow_up_at"));
             LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(15),dp(14),dp(15),dp(14));box.setBackground(shape(PANEL,17));
             box.addView(label(status.toUpperCase(),10,true,GREEN));box.addView(label(company,18,true,FG));box.addView(label(role,14,true,MINT));
-            String detail=(dept.isEmpty()?"":dept+"  ·  ")+(brand.isEmpty()?"":brand+"\n")+(loc.isEmpty()?"":loc+"\n")+(notes.isEmpty()?"":notes);
+            String followUpLabel=followUpAt>0L?"FOLLOW-UP  "+new java.text.SimpleDateFormat("dd MMM yyyy",java.util.Locale.getDefault()).format(new java.util.Date(followUpAt)):"";
+            String detail=(dept.isEmpty()?"":dept+"  ·  ")+(brand.isEmpty()?"":brand+"\n")+(loc.isEmpty()?"":loc+"\n")+(followUpLabel.isEmpty()?"":followUpLabel+"\n")+(notes.isEmpty()?"":notes);
             TextView desc=label(detail,12,false,MUTED);desc.setPadding(0,dp(6),0,dp(3));box.addView(desc);
             if(!src.isEmpty())box.addView(label("SOURCE  "+src,10,false,MUTED));
             if(!apply.isEmpty())box.addView(label("APPLY  "+apply,10,true,MINT));
             LinearLayout actions=new LinearLayout(this);actions.setPadding(0,dp(8),0,0);
             actions.addView(btn("UPDATE STAGE",false,()->status(id,stages)),new LinearLayout.LayoutParams(-1,dp(46)));box.addView(actions);
             box.addView(btn("VIEW STATUS HISTORY",false,()->showStatusHistory(id,company,role)),new LinearLayout.LayoutParams(-1,dp(44)));
-            box.addView(btn("EDIT DETAILS",false,()->editOpportunity(id,company,role,dept,brand,loc,src,apply,notes)),
+            box.addView(btn("EDIT DETAILS",false,()->editOpportunity(id,company,role,dept,brand,loc,src,apply,notes,followUpAt)),
                     new LinearLayout.LayoutParams(-1,dp(44)));
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(11);body.addView(box,p);animate(box);
         }while(c.moveToNext());c.close();
@@ -736,7 +748,7 @@ public final class MainActivity extends Activity {
         gap(7);body.addView(btn("RESTORE FROM MY PRIVATE CLOUD",false,this::restoreCloudBackup),new LinearLayout.LayoutParams(-1,dp(50)));
     }
     private void editOpportunity(long id,String oldCompany,String oldRole,String oldDepartment,String oldBrand,
-                                 String oldLocation,String oldSource,String oldApply,String oldNotes){
+                                 String oldLocation,String oldSource,String oldApply,String oldNotes,long oldFollowUpAt){
         LinearLayout form=new LinearLayout(this);
         form.setOrientation(1);
         form.setPadding(dp(12),dp(3),dp(12),dp(3));
@@ -747,8 +759,10 @@ public final class MainActivity extends Activity {
         EditText location=input("Ship / joining port / location",InputType.TYPE_CLASS_TEXT);location.setText(oldLocation);
         EditText source=input("Official vacancy source URL (HTTPS)",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);source.setText(oldSource);
         EditText apply=input("Direct application URL (HTTPS)",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);apply.setText(oldApply);
-        EditText notes=input("Notes and follow-up details",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);notes.setText(oldNotes);
-        EditText[] fields={company,role,department,brand,location,source,apply,notes};
+        EditText followUp=input("Next follow-up date (YYYY-MM-DD)",InputType.TYPE_CLASS_DATETIME|InputType.TYPE_DATETIME_VARIATION_DATE);
+        if(oldFollowUpAt>0L)followUp.setText(new java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.US).format(new java.util.Date(oldFollowUpAt)));
+        EditText notes=input("Notes",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);notes.setText(oldNotes);
+        EditText[] fields={company,role,department,brand,location,source,apply,followUp,notes};
         for(EditText field:fields) form.addView(field,new LinearLayout.LayoutParams(-1,dp(58)));
         ScrollView scroller=new ScrollView(this);scroller.addView(form);
         AlertDialog dialog=new AlertDialog.Builder(this)
@@ -771,11 +785,13 @@ public final class MainActivity extends Activity {
                     if(!applyValue.isEmpty()&&!SailorApiConfig.isValidHttpsUrl(applyValue)){
                         toast("Application URL must be a complete HTTPS address.");return;
                     }
+                    long followUpAt=parseFollowUpDate(followUp.getText().toString());
+                    if(!followUp.getText().toString().trim().isEmpty()&&followUpAt==0L){toast("Use the follow-up date format YYYY-MM-DD.");return;}
                     if(db.hasDuplicateExcept(id,companyValue,roleValue,locationValue,sourceValue)){
                         toast("Another pipeline record already has these employer, role, location and source details.");return;
                     }
                     if(!db.updateOpportunity(id,companyValue,roleValue,department.getText().toString(),
-                            brand.getText().toString(),locationValue,sourceValue,applyValue,notes.getText().toString())){
+                            brand.getText().toString(),locationValue,sourceValue,applyValue,notes.getText().toString(),followUpAt)){
                         toast("No changes were saved. The existing record remains unchanged.");return;
                     }
                     toast("Opportunity details updated. Its existing stage was preserved.");
@@ -844,10 +860,10 @@ public final class MainActivity extends Activity {
             try{
                 while(cursor.moveToNext()){
                     JSONObject item=new JSONObject();
-                    String[] columns={"id","company","role","department","cruise_line","location","source_url","apply_url","status","notes","created_at"};
+                    String[] columns={"id","company","role","department","cruise_line","location","source_url","apply_url","status","notes","created_at","follow_up_at"};
                     for(String column:columns){
                         int index=cursor.getColumnIndexOrThrow(column);
-                        if("created_at".equals(column)) item.put(column,cursor.getLong(index));
+                        if("created_at".equals(column)||"follow_up_at".equals(column)){if(cursor.isNull(index))item.put(column,JSONObject.NULL);else item.put(column,cursor.getLong(index));}
                         else item.put(column,cursor.getString(index));
                     }
                     localOpportunities.put(item);
@@ -1048,8 +1064,8 @@ public final class MainActivity extends Activity {
             while(c.moveToNext()){
                 long opportunityId=c.getLong(c.getColumnIndexOrThrow("id"));
                 JSONObject o=new JSONObject();
-                String[] cols={"id","company","role","department","cruise_line","location","source_url","apply_url","status","notes","created_at"};
-                for(String k:cols)o.put(k,c.getString(c.getColumnIndexOrThrow(k)));
+                String[] cols={"id","company","role","department","cruise_line","location","source_url","apply_url","status","notes","created_at","follow_up_at"};
+                for(String k:cols){int index=c.getColumnIndexOrThrow(k);if("id".equals(k)||"created_at".equals(k)||"follow_up_at".equals(k)){if(c.isNull(index))o.put(k,JSONObject.NULL);else o.put(k,c.getLong(index));}else o.put(k,c.getString(index));}
                 arr.put(o);
                 Cursor history=db.history(opportunityId);
                 while(history.moveToNext()){
@@ -1128,9 +1144,9 @@ public final class MainActivity extends Activity {
     }
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
     private static final class LocalDb extends SQLiteOpenHelper{
-        LocalDb(Activity a){super(a,"sailor_one_local.db",null,3);}
-        public void onCreate(SQLiteDatabase d){d.execSQL("CREATE TABLE opportunities(id INTEGER PRIMARY KEY AUTOINCREMENT,company TEXT NOT NULL,role TEXT NOT NULL,department TEXT,cruise_line TEXT,location TEXT,source_url TEXT,apply_url TEXT,status TEXT NOT NULL DEFAULT 'Interested',notes TEXT,created_at INTEGER NOT NULL)");createHistoryTable(d);}
-        public void onUpgrade(SQLiteDatabase d,int o,int n){if(o<3){createHistoryTable(d);d.execSQL("INSERT INTO opportunity_status_history(opportunity_id,from_status,to_status,changed_at,note) SELECT id,NULL,status,created_at,'Baseline captured during upgrade; earlier stage-change dates were not available.' FROM opportunities");}}
+        LocalDb(Activity a){super(a,"sailor_one_local.db",null,4);}
+        public void onCreate(SQLiteDatabase d){d.execSQL("CREATE TABLE opportunities(id INTEGER PRIMARY KEY AUTOINCREMENT,company TEXT NOT NULL,role TEXT NOT NULL,department TEXT,cruise_line TEXT,location TEXT,source_url TEXT,apply_url TEXT,status TEXT NOT NULL DEFAULT 'Interested',notes TEXT,created_at INTEGER NOT NULL,follow_up_at INTEGER)");createHistoryTable(d);}
+        public void onUpgrade(SQLiteDatabase d,int o,int n){if(o<3){createHistoryTable(d);d.execSQL("INSERT INTO opportunity_status_history(opportunity_id,from_status,to_status,changed_at,note) SELECT id,NULL,status,created_at,'Baseline captured during upgrade; earlier stage-change dates were not available.' FROM opportunities");}if(o<4){d.execSQL("ALTER TABLE opportunities ADD COLUMN follow_up_at INTEGER");}}
         private void createHistoryTable(SQLiteDatabase d){d.execSQL("CREATE TABLE IF NOT EXISTS opportunity_status_history(id INTEGER PRIMARY KEY AUTOINCREMENT,opportunity_id INTEGER NOT NULL,from_status TEXT,to_status TEXT NOT NULL,changed_at INTEGER NOT NULL,note TEXT,FOREIGN KEY(opportunity_id) REFERENCES opportunities(id) ON DELETE CASCADE)");d.execSQL("CREATE INDEX IF NOT EXISTS idx_opportunity_status_history_record_time ON opportunity_status_history(opportunity_id,changed_at,id)");}
         boolean hasDuplicate(String co,String ro,String lo,String so){
             Cursor existing=getReadableDatabase().rawQuery(
@@ -1144,15 +1160,15 @@ public final class MainActivity extends Activity {
                     new String[]{String.valueOf(id),co,ro,lo,so});
             boolean found=existing.moveToFirst();existing.close();return found;
         }
-        boolean updateOpportunity(long id,String co,String ro,String de,String li,String lo,String so,String ap,String no){
+        boolean updateOpportunity(long id,String co,String ro,String de,String li,String lo,String so,String ap,String no,long followUpAt){
             ContentValues values=new ContentValues();
             values.put("company",co.trim());values.put("role",ro.trim());values.put("department",de.trim());
             values.put("cruise_line",li.trim());values.put("location",lo.trim());values.put("source_url",so.trim());
-            values.put("apply_url",ap.trim());values.put("notes",no.trim());
+            values.put("apply_url",ap.trim());values.put("notes",no.trim());if(followUpAt>0L)values.put("follow_up_at",followUpAt);else values.putNull("follow_up_at");
             return getWritableDatabase().update("opportunities",values,"id=?",new String[]{String.valueOf(id)})==1;
         }
-        void insert(String co,String ro,String de,String li,String lo,String so,String ap,String no){insertWithStatus(co,ro,de,li,lo,so,ap,no,"Interested");}
-        private void insertWithStatus(String co,String ro,String de,String li,String lo,String so,String ap,String no,String status){SQLiteDatabase database=getWritableDatabase();database.beginTransaction();try{long now=System.currentTimeMillis();ContentValues v=new ContentValues();v.put("company",co.trim());v.put("role",ro.trim());v.put("department",de.trim());v.put("cruise_line",li.trim());v.put("location",lo.trim());v.put("source_url",so.trim());v.put("apply_url",ap.trim());v.put("status",status);v.put("notes",no.trim());v.put("created_at",now);long id=database.insertOrThrow("opportunities",null,v);ContentValues event=new ContentValues();event.put("opportunity_id",id);event.putNull("from_status");event.put("to_status",status);event.put("changed_at",now);event.put("note","Initial stage recorded when this opportunity was saved.");database.insertOrThrow("opportunity_status_history",null,event);database.setTransactionSuccessful();}finally{database.endTransaction();}}
+        void insert(String co,String ro,String de,String li,String lo,String so,String ap,String no,long followUpAt){insertWithStatus(co,ro,de,li,lo,so,ap,no,"Interested",followUpAt);}
+        private void insertWithStatus(String co,String ro,String de,String li,String lo,String so,String ap,String no,String status,long followUpAt){SQLiteDatabase database=getWritableDatabase();database.beginTransaction();try{long now=System.currentTimeMillis();ContentValues v=new ContentValues();v.put("company",co.trim());v.put("role",ro.trim());v.put("department",de.trim());v.put("cruise_line",li.trim());v.put("location",lo.trim());v.put("source_url",so.trim());v.put("apply_url",ap.trim());v.put("status",status);v.put("notes",no.trim());v.put("created_at",now);if(followUpAt>0L)v.put("follow_up_at",followUpAt);else v.putNull("follow_up_at");long id=database.insertOrThrow("opportunities",null,v);ContentValues event=new ContentValues();event.put("opportunity_id",id);event.putNull("from_status");event.put("to_status",status);event.put("changed_at",now);event.put("note","Initial stage recorded when this opportunity was saved.");database.insertOrThrow("opportunity_status_history",null,event);database.setTransactionSuccessful();}finally{database.endTransaction();}}
         Cursor all(){return getReadableDatabase().rawQuery("SELECT * FROM opportunities ORDER BY created_at DESC",null);}
         int count(){return scalar("SELECT COUNT(*) FROM opportunities");}
         int countStatus(String s){Cursor c=getReadableDatabase().rawQuery("SELECT COUNT(*) FROM opportunities WHERE status=?",new String[]{s});c.moveToFirst();int n=c.getInt(0);c.close();return n;}
@@ -1192,6 +1208,7 @@ public final class MainActivity extends Activity {
                     values.put("status",validStatus?restoredStatus:"Interested");
                     values.put("notes",item.optString("notes",""));
                     values.put("created_at",item.optLong("created_at",System.currentTimeMillis()));
+                    if(item.has("follow_up_at")&&!item.isNull("follow_up_at")&&item.optLong("follow_up_at",0L)>0L)values.put("follow_up_at",item.optLong("follow_up_at",0L));
                     long restoredId=database.insertOrThrow("opportunities",null,values);
                     String backupId=item.optString("id","");
                     if(!backupId.isEmpty())restoredIds.put(backupId,restoredId);
