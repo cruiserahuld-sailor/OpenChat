@@ -77,11 +77,14 @@
         "Document plaintext SQLite and App Check limitations",
         "Run original web workflow regression tests"
       ],
-      "next_action": "Remediate UID-scoped API authorization and run controller-level original OpenChat security regressions; static findings recorded in docs/SAILOR_ONE_SECURITY_INTEGRATION_REVIEW_2026-12-25.md",
+      "next_action": "Verify live Firebase owner sign-in against configured project; then run full OpenChat regression/security review and Android integration gate. Keep mobile API single-owner only.",
       "evidence": {
         "review_commit": "606362576e5bf94360109a2d9ac45e00f63df6ae",
-        "result": "static_review_recorded",
-        "dynamic_tests": "pending"
+        "mobile_auth_routes_commit": "79bfa83d12a35775e7d4728f92946116e8ad99e4",
+        "unauthenticated_route_tests_commit": "0f11c14ad85032f712fb33894d7b225fa60aa02a",
+        "backend_tests_run_id": 51780730718,
+        "backend_tests_result": "success: 27 tests, 97 assertions",
+        "remaining": "live Firebase project token flow, physical-device validation, full original OpenChat regression and route-level abuse review"
       }
     },
     {
