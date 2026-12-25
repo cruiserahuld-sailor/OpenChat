@@ -23,6 +23,10 @@ import android.widget.TextView;
 import android.widget.Toast;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.firestore.FieldValue;
+import com.google.firebase.firestore.FirebaseFirestore;
+import java.util.HashMap;
+import java.util.Map;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.OutputStream;
@@ -122,6 +126,7 @@ public final class MainActivity extends Activity {
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(11);body.addView(box,p);animate(box);
         }while(c.moveToNext());c.close();
         gap(8);body.addView(btn("EXPORT MY BACKUP",false,this::exportBackup),new LinearLayout.LayoutParams(-1,dp(50)));
+        gap(7);body.addView(btn("BACK UP TO MY PRIVATE CLOUD",false,this::confirmCloudBackup),new LinearLayout.LayoutParams(-1,dp(50)));
     }
     private void status(long id,String[] stages){new AlertDialog.Builder(this).setTitle("Move application to stage").setItems(stages,(d,n)->{db.status(id,stages[n]);records();}).show();}
     private void delete(long id){new AlertDialog.Builder(this).setTitle("Delete opportunity?").setMessage("This removes the record from this phone.").setNegativeButton("CANCEL",null).setPositiveButton("DELETE",(d,w)->{db.remove(id);records();}).show();}
@@ -137,7 +142,63 @@ public final class MainActivity extends Activity {
         card("Backup reminder","Export your JSON backup regularly. It may contain personal job-search notes and links, so keep the file private.");
         gap(8);
         body.addView(btn("CONNECT SECURE ACCOUNT",false,this::connectSecureAccount),new LinearLayout.LayoutParams(-1,dp(50)));
+        gap(7);body.addView(btn("BACK UP TO MY PRIVATE CLOUD",false,this::confirmCloudBackup),new LinearLayout.LayoutParams(-1,dp(50)));
         card("Secure account status","Optional Firebase sign-in is user-triggered. It creates or reuses an anonymous Firebase identity and does not upload your local job records.");
+    }
+    private void confirmCloudBackup(){
+        FirebaseUser user=FirebaseAuth.getInstance().getCurrentUser();
+        if(user==null){
+            new AlertDialog.Builder(this).setTitle("Connect your secure account first")
+                .setMessage("Use CONNECT SECURE ACCOUNT on this screen. Cloud backup requires Firebase sign-in and the Anonymous provider enabled in your Firebase project.")
+                .setPositiveButton("OK",null).show();
+            return;
+        }
+        new AlertDialog.Builder(this).setTitle("Back up your pipeline to Firebase?")
+            .setMessage("This uploads your saved employer names, roles, application stages, dates, source/application links and notes to your private Firebase account. It does not upload chat transcripts or identity-document numbers. Anyone with access to your Firebase account can access this backup. Continue only if these notes are safe to store in your account.")
+            .setNegativeButton("CANCEL",null)
+            .setPositiveButton("BACK UP NOW",(dialog,which)->uploadCloudBackup(user))
+            .show();
+    }
+    private void uploadCloudBackup(FirebaseUser user){
+        try{
+            JSONArray opportunities=new JSONArray();
+            Cursor cursor=db.all();
+            try{
+                while(cursor.moveToNext()){
+                    JSONObject item=new JSONObject();
+                    String[] columns={"id","company","role","department","cruise_line","location","source_url","apply_url","status","notes","created_at"};
+                    for(String column:columns){
+                        int index=cursor.getColumnIndexOrThrow(column);
+                        if("created_at".equals(column)) item.put(column,cursor.getLong(index));
+                        else item.put(column,cursor.getString(index));
+                    }
+                    opportunities.put(item);
+                }
+            }finally{cursor.close();}
+            JSONObject snapshot=new JSONObject();
+            snapshot.put("format_version",1);
+            snapshot.put("exported_at",System.currentTimeMillis());
+            snapshot.put("opportunities",opportunities);
+            String payload=snapshot.toString();
+            if(payload.getBytes(StandardCharsets.UTF_8).length>700*1024){
+                toast("Cloud backup stopped: your pipeline is too large for this single-file backup. Export a local JSON backup instead.");
+                return;
+            }
+            Map<String,Object> document=new HashMap<>();
+            document.put("format_version",1);
+            document.put("record_count",opportunities.length());
+            document.put("payload",payload);
+            document.put("updated_at",FieldValue.serverTimestamp());
+            String path="users/"+user.getUid()+"/private/snapshot";
+            FirebaseFirestore.getInstance().document(path).set(document)
+                .addOnSuccessListener(unused->toast("Private cloud backup completed. Your local records were not changed."))
+                .addOnFailureListener(error->new AlertDialog.Builder(this)
+                    .setTitle("Cloud backup unavailable")
+                    .setMessage("Your local records are safe. Firebase did not accept the backup. Check that Cloud Firestore is enabled, your rules are deployed and your account is signed in. No billing upgrade is required or recommended.")
+                    .setPositiveButton("OK",null).show());
+        }catch(Exception error){
+            toast("Could not prepare cloud backup. Your local records remain unchanged.");
+        }
     }
     private void connectSecureAccount(){
         if(com.google.firebase.FirebaseApp.getApps(this).isEmpty()){
