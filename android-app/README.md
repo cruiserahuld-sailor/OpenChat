@@ -8,17 +8,17 @@ Sailor One is a private, local-first Android workspace focused on one user's cru
 - Personal joining target displayed on the dashboard: February 2027 onward.
 - A personal pipeline from Interested / Researching through Applied, Assessment, Interview, Offer, Joining and Hired.
 - Quick counts for saved leads, applications and interviews, plus a live stage-distribution chart calculated from local records.
-- A Gmail activity screen showing the verified recruitment-email snapshot imported on 25 Dec 2026. This is a read-only snapshot, not live Gmail synchronisation; the app still needs its own Gmail OAuth consent flow.
+- An Inbox entry point that clearly distinguishes a disconnected Gmail account from imported or live messages. Gmail OAuth and read-only message synchronisation are not configured by this build.
 - Vacancy source and direct application URL fields, plus follow-up notes.
 - Recruitment-safety guidance for zero-fee hiring, official employer portals, Indian RPSL checks, written offers and document privacy.
-- JSON backup export and local JSON import through Android's document picker. Local and cloud restore merge missing records only; they never replace existing applications.
+- Version 2 JSON backup export includes each opportunity and its complete locally recorded stage history. Version 1 backups remain importable. Local and cloud restore merge missing records only; they never replace existing applications.
 - Application records cannot be deleted from the app. Stage changes remain available, and existing records are preserved during restore.
 - CI now caches a stable debug signing key for future updates. The first APK produced before this signing-key cache was added may have a different signature; if that earlier APK is installed, export your local JSON backup before changing installations. Do not uninstall the current app until the backup is safely exported.
 
 ### Privacy and safety
 Records are stored in a private SQLite database in app storage. The app requests INTERNET permission for Firebase AI chat and optional cloud backup. The local SQLite pipeline remains available without a network connection. Uninstalling the app or clearing its storage deletes local records; export backups periodically and protect them because notes and links may be sensitive. Do not store passport numbers, OTPs, bank details or identity-document scans in opportunity notes.
 
-A saved vacancy is not automatically verified. Safety guidance is not an automated government-register lookup. Check current official cruise-line careers pages and the Directorate General of Shipping before acting. Never pay a recruiter for placement.
+A saved vacancy is not automatically verified. The Discover portal links are directories, not current vacancy claims. The app does not currently perform automated government-register checks or live Gmail synchronisation. Check current official cruise-line careers pages and the Directorate General of Shipping before acting. Never pay a recruiter for placement.
 
 ### Build and install
 GitHub Actions builds a debug APK. Download the `sailor-one-android-debug-apk` artifact from a successful run, extract the APK, open it on Android, and allow installation from that source if prompted. This is a private testing APK, not a Play Store release.
