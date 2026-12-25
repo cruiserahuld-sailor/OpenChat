@@ -53,6 +53,9 @@ jobs:
       - name: PHP syntax check
         run: find app database routes config -type f -name '*.php' -print0 | xargs -0 -n1 php -l
 
+      - name: Create SQLite database file
+        run: touch /tmp/sailor-one-ci.sqlite
+
       - name: Run database migrations
         run: php artisan migrate:fresh --force
 
