@@ -1,0 +1,28 @@
+{
+  "project_info": {
+    "project_number": "745410008541",
+    "project_id": "sailor-one",
+    "storage_bucket": "sailor-one.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:745410008541:android:c810e37e17d80eef16d234",
+        "android_client_info": {
+          "package_name": "com.zeus.openchat"
+        }
+      },
+      "api_key": [
+        {
+          "current_key": "AIzaSyBuJUJR1-x7tXHlhNaPm87HOP693Or6nrY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
