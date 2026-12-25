@@ -248,8 +248,9 @@ public final class MainActivity extends Activity {
                         return;
                     }
                     JSONArray items=root.optJSONArray("opportunities");
-                    if(items==null||items.length()>5000){
-                        toast("Backup data is invalid or too large. Local records were not changed.");
+                    Long declaredCount=snapshot.getLong("record_count");
+                    if(items==null||items.length()>5000||declaredCount==null||declaredCount.longValue()!=items.length()){
+                        toast("Backup data is invalid, incomplete or too large. Local records were not changed.");
                         return;
                     }
                     for(int i=0;i<items.length();i++){
