@@ -8,7 +8,6 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // Durable memory belongs to Sailor One, never to an individual model provider.
         Schema::create('sailor_memory_entries', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->string('owner_key', 80)->default('primary');
@@ -18,14 +17,14 @@ return new class extends Migration
             $table->string('source_type', 48)->default('user_confirmed');
             $table->string('source_reference', 512)->nullable();
             $table->decimal('confidence', 4, 3)->default(1.000);
-            $table->boolean('active')->default(true);\n            $table->boolean('ai_context_allowed')->default(false);
+            $table->boolean('active')->default(true);
+            $table->boolean('ai_context_allowed')->default(false);
             $table->timestamp('verified_at')->nullable();
             $table->timestamps();
             $table->unique(['owner_key', 'memory_key']);
             $table->index(['owner_key', 'category', 'active']);
         });
 
-        // Provider health stores routing state only. Never store API keys or OAuth tokens here.
         Schema::create('sailor_ai_provider_states', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->string('provider', 80);
@@ -42,7 +41,6 @@ return new class extends Migration
             $table->index(['state', 'cooldown_until']);
         });
 
-        // Usage telemetry supports quota-aware failover and a hard zero-spend policy.
         Schema::create('sailor_ai_usage_events', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->string('task_type', 80);
