@@ -133,8 +133,7 @@ public final class MainActivity extends Activity {
             if(!src.isEmpty())box.addView(label("SOURCE  "+src,10,false,MUTED));
             if(!apply.isEmpty())box.addView(label("APPLY  "+apply,10,true,MINT));
             LinearLayout actions=new LinearLayout(this);actions.setPadding(0,dp(8),0,0);
-            actions.addView(btn("UPDATE STAGE",false,()->status(id,stages)),new LinearLayout.LayoutParams(0,dp(46),1));
-            actions.addView(btn("DELETE",false,()->delete(id)),new LinearLayout.LayoutParams(0,dp(46),1));box.addView(actions);
+            actions.addView(btn("UPDATE STAGE",false,()->status(id,stages)),new LinearLayout.LayoutParams(-1,dp(46)));box.addView(actions);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(11);body.addView(box,p);animate(box);
         }while(c.moveToNext());c.close();
         gap(8);body.addView(btn("EXPORT MY BACKUP",false,this::exportBackup),new LinearLayout.LayoutParams(-1,dp(50)));
@@ -142,7 +141,6 @@ public final class MainActivity extends Activity {
         gap(7);body.addView(btn("RESTORE FROM MY PRIVATE CLOUD",false,this::restoreCloudBackup),new LinearLayout.LayoutParams(-1,dp(50)));
     }
     private void status(long id,String[] stages){new AlertDialog.Builder(this).setTitle("Move application to stage").setItems(stages,(d,n)->{db.status(id,stages[n]);records();}).show();}
-    private void delete(long id){new AlertDialog.Builder(this).setTitle("Delete opportunity?").setMessage("This removes the record from this phone.").setNegativeButton("CANCEL",null).setPositiveButton("DELETE",(d,w)->{db.remove(id);records();}).show();}
     private void safety(){
         screen("Protect your money, documents and joining plan");
         card("NON-NEGOTIABLE  ·  ₹0 FEES","Do not pay a recruiter or intermediary for placement, registration, interview, processing or a guaranteed job.");
@@ -260,16 +258,16 @@ public final class MainActivity extends Activity {
                             return;
                         }
                     }
-                    new AlertDialog.Builder(this).setTitle("Replace local pipeline?")
-                        .setMessage("The cloud backup contains "+items.length()+" records. Restoring will replace every opportunity currently stored on this phone. Export a local backup first if you may need the current records. This restore does not change your cloud copy.")
+                    new AlertDialog.Builder(this).setTitle("Merge cloud pipeline safely?")
+                        .setMessage("The cloud backup contains "+items.length()+" records. Sailor One will ADD missing records only. Existing local applications will never be deleted or overwritten. Duplicate employer / role / location entries will be skipped.")
                         .setNegativeButton("CANCEL",null)
-                        .setPositiveButton("REPLACE LOCAL RECORDS",(dialog,which)->{
+                        .setPositiveButton("ADD MISSING RECORDS",(dialog,which)->{
                             try{
-                                db.replaceAll(items);
-                                toast("Cloud backup restored to this phone.");
+                                int added=db.mergeFromBackup(items);
+                                toast(added+" new records added. Existing applications were preserved.");
                                 home();
                             }catch(Exception error){
-                                toast("Restore failed. Please keep your local JSON backup.");
+                                toast("Restore failed. Existing local applications were not deleted.");
                             }
                         }).show();
                 }catch(Exception error){
@@ -379,19 +377,28 @@ public final class MainActivity extends Activity {
         int countStatus(String s){Cursor c=getReadableDatabase().rawQuery("SELECT COUNT(*) FROM opportunities WHERE status=?",new String[]{s});c.moveToFirst();int n=c.getInt(0);c.close();return n;}
         int scalar(String q){Cursor c=getReadableDatabase().rawQuery(q,null);c.moveToFirst();int n=c.getInt(0);c.close();return n;}
         void status(long id,String s){ContentValues v=new ContentValues();v.put("status",s);getWritableDatabase().update("opportunities",v,"id=?",new String[]{String.valueOf(id)});}
-        void replaceAll(JSONArray items) throws Exception {
+        int mergeFromBackup(JSONArray items) throws Exception {
             SQLiteDatabase database=getWritableDatabase();
+            int added=0;
             database.beginTransaction();
             try{
-                database.delete("opportunities",null,null);
                 for(int i=0;i<items.length();i++){
                     JSONObject item=items.getJSONObject(i);
+                    String company=item.getString("company").trim();
+                    String role=item.getString("role").trim();
+                    String location=item.optString("location","").trim();
+                    Cursor existing=database.rawQuery(
+                        "SELECT 1 FROM opportunities WHERE lower(company)=lower(?) AND lower(role)=lower(?) AND lower(location)=lower(?) LIMIT 1",
+                        new String[]{company,role,location});
+                    boolean found=existing.moveToFirst();
+                    existing.close();
+                    if(found) continue;
                     ContentValues values=new ContentValues();
-                    values.put("company",item.getString("company").trim());
-                    values.put("role",item.getString("role").trim());
+                    values.put("company",company);
+                    values.put("role",role);
                     values.put("department",item.optString("department",""));
                     values.put("cruise_line",item.optString("cruise_line",""));
-                    values.put("location",item.optString("location",""));
+                    values.put("location",location);
                     values.put("source_url",item.optString("source_url",""));
                     values.put("apply_url",item.optString("apply_url",""));
                     String restoredStatus=item.optString("status","Interested");
@@ -402,12 +409,13 @@ public final class MainActivity extends Activity {
                     values.put("notes",item.optString("notes",""));
                     values.put("created_at",item.optLong("created_at",System.currentTimeMillis()));
                     database.insertOrThrow("opportunities",null,values);
+                    added++;
                 }
                 database.setTransactionSuccessful();
             }finally{
                 database.endTransaction();
             }
+            return added;
         }
-        void remove(long id){getWritableDatabase().delete("opportunities","id=?",new String[]{String.valueOf(id)});}
     }
 }
