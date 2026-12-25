@@ -85,13 +85,13 @@ class FirebaseOwnerWorkspaceTest extends TestCase
 
         $this->postJson('/api/sailor/v1/mobile/memory/upsert', $payload)
             ->assertOk()
-            ->assertJsonPath('data.ai_context_allowed', false);
+            ->assertJsonPath('data.ai_context_allowed', 0);
 
         $payload['content'] = ['joining_window' => 'March 2027 onward'];
 
         $this->postJson('/api/sailor/v1/mobile/memory/upsert', $payload)
             ->assertOk()
-            ->assertJsonPath('data.ai_context_allowed', false);
+            ->assertJsonPath('data.ai_context_allowed', 0);
 
         $this->getJson('/api/sailor/v1/mobile/memory')
             ->assertOk()
