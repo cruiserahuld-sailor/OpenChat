@@ -11,21 +11,14 @@ class SailorMemoryController extends Controller
 {
     public function memories(Request $request): JsonResponse
     {
-        $query = DB::table('sailor_memory_entries')
-            ->where('owner_key', 'primary')
-            ->where('active', true);
-
+        $query = DB::table('sailor_memory_entries')->where('owner_key', 'primary')->where('active', true);
         if ($request->filled('category')) {
             $query->where('category', $request->string('category')->toString());
         }
         if ($request->filled('q')) {
             $term = '%' . addcslashes($request->string('q')->toString(), '%_') . '%';
-            $query->where(function ($builder) use ($term) {
-                $builder->where('memory_key', 'like', $term)
-                    ->orWhere('content', 'like', $term);
-            });
+            $query->where(fn ($builder) => $builder->where('memory_key', 'like', $term)->orWhere('content', 'like', $term));
         }
-
         return response()->json(['data' => $query->orderByDesc('updated_at')->limit(200)->get()]);
     }
 
@@ -38,14 +31,11 @@ class SailorMemoryController extends Controller
             'source_type' => ['nullable', 'in:user_confirmed,user_reported,email,official_source,derived'],
             'source_reference' => ['nullable', 'string', 'max:512'],
             'confidence' => ['nullable', 'numeric', 'min:0', 'max:1'],
-            'verified_at' => ['nullable', 'date'],\n            'ai_context_allowed' => ['nullable', 'boolean'],
+            'verified_at' => ['nullable', 'date'],
+            'ai_context_allowed' => ['nullable', 'boolean'],
         ]);
-
         $now = now();
-        $existing = DB::table('sailor_memory_entries')
-            ->where('owner_key', 'primary')
-            ->where('memory_key', $data['memory_key'])
-            ->first();
+        $existing = DB::table('sailor_memory_entries')->where('owner_key', 'primary')->where('memory_key', $data['memory_key'])->first();
         $id = $existing->id ?? (string) Str::uuid();
 
         DB::table('sailor_memory_entries')->updateOrInsert(
@@ -58,32 +48,25 @@ class SailorMemoryController extends Controller
                 'source_reference' => $data['source_reference'] ?? null,
                 'confidence' => $data['confidence'] ?? 1.0,
                 'active' => true,
+                'ai_context_allowed' => $data['ai_context_allowed'] ?? ($existing->ai_context_allowed ?? false),
                 'verified_at' => $data['verified_at'] ?? null,
                 'created_at' => $existing->created_at ?? $now,
                 'updated_at' => $now,
             ]
         );
-
         return response()->json(['data' => DB::table('sailor_memory_entries')->where('id', $id)->first()]);
     }
 
     public function archiveMemory(string $id): JsonResponse
     {
-        $updated = DB::table('sailor_memory_entries')
-            ->where('id', $id)
-            ->where('owner_key', 'primary')
+        $updated = DB::table('sailor_memory_entries')->where('id', $id)->where('owner_key', 'primary')
             ->update(['active' => false, 'updated_at' => now()]);
-
-        return $updated
-            ? response()->json(['archived' => true])
-            : response()->json(['error' => 'Memory entry not found'], 404);
+        return $updated ? response()->json(['archived' => true]) : response()->json(['error' => 'Memory entry not found'], 404);
     }
 
     public function applications(): JsonResponse
     {
-        return response()->json([
-            'data' => DB::table('sailor_recruitment_applications')->orderByDesc('updated_at')->limit(250)->get(),
-        ]);
+        return response()->json(['data' => DB::table('sailor_recruitment_applications')->orderByDesc('updated_at')->limit(250)->get()]);
     }
 
     public function upsertApplication(Request $request): JsonResponse
@@ -106,11 +89,10 @@ class SailorMemoryController extends Controller
             'event_source_reference' => ['nullable', 'string', 'max:512'],
         ]);
 
-        $identity = hash('sha256',
-            mb_strtolower(trim($data['employer'])) . '|' .
-            mb_strtolower(trim($data['role'])) . '|' .
-            mb_strtolower(trim($data['vessel'] ?? ''))
-        );
+        $identityBasis = !empty($data['external_reference'])
+            ? 'external:' . mb_strtolower(trim($data['external_reference']))
+            : 'role:' . mb_strtolower(trim($data['employer'])) . '|' . mb_strtolower(trim($data['role'])) . '|' . mb_strtolower(trim($data['vessel'] ?? ''));
+        $identity = hash('sha256', $identityBasis);
         $existing = DB::table('sailor_recruitment_applications')->where('identity_hash', $identity)->first();
         $id = $existing->id ?? (string) Str::uuid();
         $oldStatus = $existing->status ?? null;
@@ -118,9 +100,7 @@ class SailorMemoryController extends Controller
         $record = collect($data)->except(['event_type', 'event_source_reference'])->all();
         $record['identity_hash'] = $identity;
         $record['updated_at'] = $now;
-        if (!$existing) {
-            $record['created_at'] = $now;
-        }
+        if (!$existing) $record['created_at'] = $now;
 
         DB::table('sailor_recruitment_applications')->updateOrInsert(
             ['identity_hash' => $identity],
@@ -141,15 +121,12 @@ class SailorMemoryController extends Controller
                 'updated_at' => $now,
             ]);
         }
-
         return response()->json(['data' => DB::table('sailor_recruitment_applications')->where('id', $id)->first()]);
     }
 
     public function providerStates(): JsonResponse
     {
-        return response()->json([
-            'data' => DB::table('sailor_ai_provider_states')->orderBy('provider')->orderBy('model')->get(),
-        ]);
+        return response()->json(['data' => DB::table('sailor_ai_provider_states')->orderBy('provider')->orderBy('model')->get()]);
     }
 
     public function providerSuccess(string $provider, Request $request): JsonResponse
@@ -157,9 +134,7 @@ class SailorMemoryController extends Controller
         $data = $request->validate(['model' => ['nullable', 'string', 'max:160']]);
         $model = $data['model'] ?? 'default';
         $now = now();
-        $existing = DB::table('sailor_ai_provider_states')
-            ->where('provider', $provider)->where('model', $model)->first();
-
+        $existing = DB::table('sailor_ai_provider_states')->where('provider', $provider)->where('model', $model)->first();
         DB::table('sailor_ai_provider_states')->updateOrInsert(
             ['provider' => $provider, 'model' => $model],
             [
@@ -169,11 +144,10 @@ class SailorMemoryController extends Controller
                 'cooldown_until' => null,
                 'consecutive_failures' => 0,
                 'last_success_at' => $now,
-                'updated_at' => $now,
                 'created_at' => $existing->created_at ?? $now,
+                'updated_at' => $now,
             ]
         );
-
         return response()->json(['provider' => $provider, 'state' => 'available']);
     }
 
@@ -185,11 +159,9 @@ class SailorMemoryController extends Controller
             'cooldown_minutes' => ['nullable', 'integer', 'min:1', 'max:1440'],
         ]);
         $model = $data['model'] ?? 'default';
-        $current = DB::table('sailor_ai_provider_states')
-            ->where('provider', $provider)->where('model', $model)->first();
+        $current = DB::table('sailor_ai_provider_states')->where('provider', $provider)->where('model', $model)->first();
         $minutes = $data['cooldown_minutes'] ?? ($data['error_code'] === 'quota_exhausted' ? 360 : 5);
         $now = now();
-
         DB::table('sailor_ai_provider_states')->updateOrInsert(
             ['provider' => $provider, 'model' => $model],
             [
@@ -199,11 +171,10 @@ class SailorMemoryController extends Controller
                 'cooldown_until' => $now->copy()->addMinutes($minutes),
                 'last_failure_at' => $now,
                 'consecutive_failures' => ($current->consecutive_failures ?? 0) + 1,
-                'updated_at' => $now,
                 'created_at' => $current->created_at ?? $now,
+                'updated_at' => $now,
             ]
         );
-
         return response()->json([
             'provider' => $provider,
             'model' => $model,
@@ -224,7 +195,6 @@ class SailorMemoryController extends Controller
             'latency_ms' => ['nullable', 'integer', 'min:0'],
             'failure_code' => ['nullable', 'string', 'max:80'],
         ]);
-
         $id = (string) Str::uuid();
         DB::table('sailor_ai_usage_events')->insert(array_merge($data, [
             'id' => $id,
@@ -234,7 +204,6 @@ class SailorMemoryController extends Controller
             'created_at' => now(),
             'updated_at' => now(),
         ]));
-
         return response()->json(['id' => $id, 'recorded' => true], 201);
     }
 }
