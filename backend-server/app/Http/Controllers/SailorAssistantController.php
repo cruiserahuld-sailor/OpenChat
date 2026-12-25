@@ -1,10 +1,10 @@
 <?php
 
-namespace App\\Http\\Controllers;
+namespace App\Http\Controllers;
 
-use Illuminate\\Http\\JsonResponse;
-use Illuminate\\Http\\Request;
-use Illuminate\\Support\\Facades\\Http;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
 
 class SailorAssistantController extends Controller
 {
@@ -65,7 +65,7 @@ class SailorAssistantController extends Controller
             }
 
             return response()->json(['reply' => $reply, 'model' => $model]);
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             report($e);
             return response()->json(['error' => 'Could not reach the AI service. Please try again later.'], 502);
         }
