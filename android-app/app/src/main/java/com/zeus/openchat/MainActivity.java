@@ -54,16 +54,6 @@ public final class MainActivity extends Activity {
         super.onCreate(b);
         db=new LocalDb(this);
         android.content.SharedPreferences setup=getSharedPreferences("sailor_one_setup",MODE_PRIVATE);
-        if(!setup.getBoolean("documented_pipeline_seeded_v1",false)){
-            // Seed only a genuinely empty first-run database.
-            if(db.count()==0) db.seedDocumentedPipelineIfEmpty();
-            setup.edit().putBoolean("documented_pipeline_seeded_v1",true).apply();
-        }
-        if(!setup.getBoolean("gmail_confirmed_applications_seeded_v1",false)){
-            // Add only new, mailbox-confirmed records. This migration is idempotent and never deletes.
-            db.seedGmailConfirmedPipeline();
-            setup.edit().putBoolean("gmail_confirmed_applications_seeded_v1",true).apply();
-        }
         home();
     }
     private GradientDrawable shape(int color,int radius){GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(dp(radius));return g;}
@@ -344,41 +334,16 @@ public final class MainActivity extends Activity {
         }
     }
     private void emailActivity(){
-        screen("Recruitment activity found in your connected Gmail mailbox");
-        card("GMAIL SNAPSHOT · 25 DECEMBER 2026","Read-only snapshot from the connected Gmail mailbox. Recruitment messages are summarised below. OTPs, passwords, login links and other security messages are deliberately excluded. This is an imported snapshot, not live Gmail synchronisation yet.");
-        card("Royal Caribbean · Guest Services","Application receipt email found · 23 Dec 2026. Status: Applied / acknowledgement received.");
-        card("Royal Caribbean · Shore Excursions","Application receipt email found · 24 Dec 2026. Status: Applied / acknowledgement received.");
-        card("MSC Cruises · Guest Service Agent","Application receipt email found · 20 Dec 2026. Status: Applied / acknowledgement received.");
-        card("MSC Cruises · Bike Leader","Application receipt email found · 24 Dec 2026. Status: Applied / acknowledgement received.");
-        card("MSC Cruises · Cruise Ambassador","User-confirmed submission · 25 Dec 2026. No matching acknowledgement found in the mailbox snapshot yet. Do not submit a duplicate.");
-        card("Explora Journeys · Assistant Retail Manager","Application receipt email found · 23 Dec 2026. Status: Applied / acknowledgement received.");
-        card("Costa Cruises · Shop Supervisor","CruiseCareers confirmation found · 24 Dec 2026. Status: Applied / submission confirmed.");
-        card("EFFY Jewelry · Jewelry Specialists / Brand Ambassadors","Application receipt email found · 24 Dec 2026. Status: Applied / acknowledgement received.");
-        card("EFFY Jewelry · Luxury Retail Associates / Brand Ambassadors","Separate application receipt email found · 24 Dec 2026. Status: Applied / acknowledgement received.");
-        card("Harding Brothers · Onboard Retail","Application acknowledgement found · 24 Dec 2026. Status: Under review; recruitment email describes a next assessment step.");
-        card("CruiseCareers / CSSI · Assessment","Assessment-completion email found · 24 Dec 2026. This confirms an assessment milestone, not a role-specific job application.");
-        card("Park West Gallery · Shipboard Sales","Recruiter replied · 24 Dec 2026. Applicants must use the employer's ATS. This reply is not proof that an application was submitted.");
-        card("ROHI Global Services · Guest Relations","Interview recorded in your tracker for 10 May 2027 at 10:00 AM. An earlier-slot request was sent on 21 Dec 2026.");
-        card("Air Borne Recruiting · Candidate registration","Registration acknowledgement found · 20 Dec 2026. This is a recruiter registration, not a confirmed employer application.");
-        card("Live sync status","The backend now supports owner-authorised Gmail read-only connection and recent recruitment-mail sync. Connect only after the private HTTPS backend is configured. Your existing snapshot remains available offline.");
+        screen("Recruitment email evidence");
+        card("GMAIL · PRIVATE CONNECTION",
+                "Sailor One does not ship with a copy of anyone's mailbox or application history. Connect your own Gmail account through the secure, read-only flow to import recruitment evidence. No email is sent, deleted or modified.");
+        card("CONNECTION STATUS",
+                "Live Gmail access is not configured until a secure HTTPS backend, owner authentication and your explicit Google consent are in place.");
         body.addView(btn("CONNECT GMAIL · READ-ONLY",true,this::connectGmail),new LinearLayout.LayoutParams(-1,dp(50)));
         body.addView(btn("CHECK GMAIL CONNECTION",false,this::checkGmailConnection),new LinearLayout.LayoutParams(-1,dp(48)));
         body.addView(btn("SYNC RECENT RECRUITMENT EMAILS",false,this::syncGmail),new LinearLayout.LayoutParams(-1,dp(48)));
         body.addView(btn("DISCONNECT GMAIL",false,this::confirmDisconnectGmail),new LinearLayout.LayoutParams(-1,dp(48)));
-        LinearLayout reviewTarget = body;
-        Button refreshReview = btn("REFRESH MAIL EVIDENCE & REVIEW QUEUE", false, () -> {});
-        reviewTarget.addView(refreshReview, new LinearLayout.LayoutParams(-1, dp(50)));
-        final int reviewStart = reviewTarget.getChildCount();
-        refreshReview.setOnClickListener(v -> {
-            if (body != reviewTarget) return;
-            while (reviewTarget.getChildCount() > reviewStart) {
-                reviewTarget.removeViewAt(reviewStart);
-            }
-            loadMailReview(reviewTarget);
-        });
-        loadMailReview(reviewTarget);
     }
-
     private FirebaseUser gmailUser() {
         if (FirebaseApp.getApps(this).isEmpty()) {
             toast("Firebase is not configured on this build.");
@@ -978,48 +943,6 @@ public final class MainActivity extends Activity {
         }
         void insert(String co,String ro,String de,String li,String lo,String so,String ap,String no){insertWithStatus(co,ro,de,li,lo,so,ap,no,"Interested");}
         private void insertWithStatus(String co,String ro,String de,String li,String lo,String so,String ap,String no,String status){ContentValues v=new ContentValues();v.put("company",co.trim());v.put("role",ro.trim());v.put("department",de.trim());v.put("cruise_line",li.trim());v.put("location",lo.trim());v.put("source_url",so.trim());v.put("apply_url",ap.trim());v.put("status",status);v.put("notes",no.trim());v.put("created_at",System.currentTimeMillis());getWritableDatabase().insertOrThrow("opportunities",null,v);}
-        private void insertIfMissing(String co,String ro,String de,String li,String lo,String so,String ap,String no,String status){
-            Cursor existing=getReadableDatabase().rawQuery("SELECT 1 FROM opportunities WHERE company=? AND role=? AND location=? LIMIT 1",new String[]{co,ro,lo});
-            boolean found=existing.moveToFirst();existing.close();
-            if(!found)insertWithStatus(co,ro,de,li,lo,so,ap,no,status);
-        }
-        void seedGmailConfirmedPipeline(){
-            insertIfMissing("MSC Cruises","Guest Service Agent","Hotel Department / Guest Services","MSC Cruises","Shipboard","https://careers.msccruises.com/","https://careers.msccruises.com/","Application acknowledgement received by email on 20 Dec 2026. Awaiting review.","Applied");
-            insertIfMissing("EFFY Jewelry","Jewelry Specialists / Brand Ambassadors","Onboard Retail","EFFY","Shipboard","","","Separate application receipt email found 24 Dec 2026; awaiting review.","Applied");
-            insertIfMissing("EFFY Jewelry","Luxury Retail Associates / Brand Ambassadors","Onboard Retail","EFFY","Shipboard","","","Separate application receipt email found 24 Dec 2026; awaiting review.","Applied");
-        }
-        void seedDocumentedPipelineIfEmpty(){
-            // Import every known pipeline entry idempotently. Never skip the rest merely
-            // because the user already has one manually saved opportunity.
-            insertIfMissing("Royal Caribbean","Guest Services Officer","Hotel Department","Royal Caribbean","Shipboard","https://rclctrac.com/","https://rclctrac.com/","Previously submitted through C-TRAC. SeaTrack/C-TRAC is the application channel, not a separate employer. Awaiting employer response.","Applied");
-            insertIfMissing("Royal Caribbean","Shore Excursions Staff","Guest Activities","Royal Caribbean","Shipboard","https://rclctrac.com/","https://rclctrac.com/","Previously recorded as submitted. Keep grouped under Royal Caribbean; do not count SeaTrack separately.","Applied");
-            insertIfMissing("MSC Cruises","Bike Leader","Onboard Activities","MSC Cruises","Shipboard","","","Application acknowledgement received 24 Dec 2026; Talent Acquisition says application is under review.","Applied");
-            insertIfMissing("MSC Cruises","Guest Service Agent","Hotel Department / Guest Services","MSC Cruises","Shipboard","https://careers.msccruises.com/","https://careers.msccruises.com/","Application acknowledgement received by email on 20 Dec 2026. Awaiting review.","Applied");
-            insertIfMissing("MSC Cruises","Assistant Bike Leader","Onboard Activities","MSC Cruises","Shipboard","","","Separate application acknowledgement received 24 Dec 2026; Talent Acquisition says application is under review.","Applied");
-            insertIfMissing("MSC Cruises","Cruise Ambassador","Guest Services / Guest Experience","MSC Cruises","Shipboard","https://careers.msccruises.com/","https://careers.msccruises.com/","Candidate reports application submitted using a CV prepared externally (Claude). Record as user-reported Applied on 25 Dec 2026; employer acknowledgement / ATS receipt not yet verified. Await screening. Do not duplicate this application.","Applied");
-            insertIfMissing("Explora Journeys","Assistant Retail Manager","Retail","Explora Journeys","Shipboard","https://careers.msccruises.com/","https://careers.msccruises.com/","Application confirmed in the user's recruitment tracker. Awaiting response.","Applied");
-            insertIfMissing("Margaritaville at Sea","Guest Services Associate","Hotel Department","Margaritaville at Sea","Shipboard","","","Application and verification forms were submitted. Awaiting response / next assessment instructions.","Applied");
-            insertIfMissing("Park West Gallery","Art Sales Associate","Onboard Retail / Art","Park West Gallery","Shipboard","","","ATS submission was recorded in the recruitment tracker; verify current portal acknowledgement.","Applied");
-            insertIfMissing("Costa Cruises","Shop Supervisor","Onboard Retail","Costa Cruises","Shipboard","","","CruiseCareers portal confirmed successful application on 24 Dec 2026; reference held in the candidate portal.","Applied");
-            insertIfMissing("EFFY Jewelry","Retail Sales Associate / Brand Ambassador","Onboard Retail","EFFY","Shipboard","","","Application acknowledgement received 24 Dec 2026 from the recruitment platform; awaiting review.","Applied");
-            insertIfMissing("EFFY Jewelry","Jewelry Specialists / Brand Ambassadors","Onboard Retail","EFFY","Shipboard","","","Separate application receipt email found 24 Dec 2026; awaiting review.","Applied");
-            insertIfMissing("EFFY Jewelry","Luxury Retail Associates / Brand Ambassadors","Onboard Retail","EFFY","Shipboard","","","Separate application receipt email found 24 Dec 2026; awaiting review.","Applied");
-            insertIfMissing("Crystal Cruises","Shipboard recruitment enquiry","Hotel / Guest Services / Retail","Crystal Cruises","Shipboard","","","Email enquiry acknowledged 24 Dec 2026. This is an acknowledgement of an enquiry, not a role-specific application.","Enquiry");
-            insertIfMissing("Harding Brothers / Harding+","Retail Assistant Manager","Onboard Retail","Harding+","Shipboard","","","Application under review. Big5 assessment portal access email received 24 Dec 2026; assessment completion reported by candidate 25 Dec 2026. Keep portal credentials private.","Assessment");
-            insertIfMissing("ROHI Global Services","Guest Relations","Hotel Department","Cruise placements","Shipboard","","","Interview scheduled for 10 May 2027 at 10:00 AM (Teams), per recruitment tracker. Verify current recruiter/licence status before paying or sharing documents; ₹0 placement fees.","Interview");
-            insertIfMissing("CSSI","Cruise Hotel Department candidate process","Hotel Department","Carnival brands","India / Mumbai","","","Candidate process and assessments recorded as completed. Confirm exact role, current licence and employer mandate directly; no placement fee.","Assessment");
-            insertIfMissing("Kamaxi","Cruise recruitment candidate process","Hotel Department","Cruise placements","India","","","Skills assessment recorded as pending in the tracker. Confirm exact role and authorised recruitment route.","Assessment");
-            insertIfMissing("Air Borne Recruiting","Candidate registration / Hotel Department roles","Recruitment partner","Multiple cruise lines","India / Mumbai","","","Registered; CV and follow-up sent. This is a recruiter pipeline entry, not a confirmed employer application.","Registered");
-            insertIfMissing("Holland America Line / Seabourn","Talent community profile","Hotel Department","Holland America / Seabourn","Online","","","Talent community profile recorded. Keep distinct from a submitted role-specific application.","Registered");
-            insertIfMissing("Clarendon at Sea","Hotel Department enquiry","Hotel Department","Cruise placements","Online","","","CV/enquiry email recorded as sent; role-specific application acknowledgement not confirmed.","Enquiry");
-            insertIfMissing("Cordelia Cruises","Hotel Department CV submission","Hotel Department","Cordelia Cruises","India / Shipboard","","","CV email recorded as sent; awaiting response.","Enquiry");
-            insertIfMissing("Viking","Cruise Hotel Department enquiry","Hotel Department","Viking","Online","","","Email/enquiry recorded as sent. Verify attachment delivery and any response.","Enquiry");
-            insertIfMissing("Ocean K","Cruise recruitment enquiry","Hotel Department","Cruise placements","India / Mumbai","","","Enquiry recorded; do not treat as an application or verified recruiter until confirmed.","Enquiry");
-            insertIfMissing("Effy","Retail recruitment enquiry","Onboard Retail","Effy","Online","","","Direct enquiry recorded separately from the Harding+ Retail Assistant Manager application.","Enquiry");
-            insertIfMissing("Starboard Cruise Services","Onboard Retail opportunity","Onboard Retail","Starboard","Shipboard","","","Retail opportunity identified; submission was still pending in the last tracker snapshot. Do not mark as applied until submission is confirmed.","Researching");
-            insertIfMissing("Joncia","Cruise recruitment outreach","Hotel Department","Cruise placements","India / Mumbai","","","Outreach message recorded as sent; no role-specific application confirmation available.","Enquiry");
-            insertIfMissing("Aatlaantas","Cruise recruitment outreach","Hotel Department","Cruise placements","India / Mumbai","","","Outreach message recorded as sent; no role-specific application confirmation available.","Enquiry");
-        }
         Cursor all(){return getReadableDatabase().rawQuery("SELECT * FROM opportunities ORDER BY created_at DESC",null);}
         int count(){return scalar("SELECT COUNT(*) FROM opportunities");}
         int countStatus(String s){Cursor c=getReadableDatabase().rawQuery("SELECT COUNT(*) FROM opportunities WHERE status=?",new String[]{s});c.moveToFirst();int n=c.getInt(0);c.close();return n;}
