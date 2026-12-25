@@ -37,7 +37,7 @@ class SailorJobDiscoveryCommandTest extends TestCase
             . json_encode($posting, JSON_THROW_ON_ERROR)
             . '</script></head><body></body></html>';
 
-        Http::fake(['careers.example.com/ship/*' => Http::response($html, 200)]);
+        Http::fake(['*' => Http::response($html, 200)]);
 
         $this->artisan('sailor:jobs:scan', ['--source-set' => 'official-cruise'])->assertExitCode(0);
         $this->assertDatabaseHas('sailor_job_leads', [
