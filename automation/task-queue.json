@@ -41,7 +41,7 @@
       ],
       "acceptance": [
         "Install APK",
-        "Create/edit/delete opportunity",
+        "Create/edit a temporary test opportunity (do not delete real records)",
         "Restart persistence",
         "Chat transcript survives close/reopen",
         "Export local backup"
