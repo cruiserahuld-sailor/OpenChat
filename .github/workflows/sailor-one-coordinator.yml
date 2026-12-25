@@ -1,4 +1,4 @@
-name: Sailor One Task Queue Coordinator
+name: Sailor One Bounded Task Executor
 
 on:
   push:
@@ -8,67 +8,138 @@ on:
       - 'automation/task-queue.json'
       - '.github/workflows/sailor-one-coordinator.yml'
   workflow_dispatch:
+    inputs:
+      target_sha:
+        description: "Commit SHA to verify (defaults to this workflow's commit)"
+        required: false
+        type: string
   schedule:
-    - cron: "30 2 * * *" # 08:00 Asia/Kolkata
+    - cron: "30 2 * * *" # 08:00 Asia/Kolkata after workflow is on the default branch
 
 permissions:
+  actions: read
   contents: read
 
 concurrency:
-  group: sailor-one-coordinator
+  group: sailor-one-bounded-executor
   cancel-in-progress: false
 
 jobs:
-  validate-and-report:
+  verify-next-safe-task:
+    name: Execute allowlisted CI verification task
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 18
     steps:
-      - name: Checkout task queue
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Validate persistent task queue
-        id: queue
+      - name: Select and verify task
+        id: execute
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_INPUT: ${{ inputs.target_sha }}
         shell: bash
         run: |
+          set -euo pipefail
+          TARGET_SHA="${TARGET_INPUT:-$GITHUB_SHA}"
+          if [[ ! "$TARGET_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "Invalid target SHA; expected a full 40-character commit SHA." >&2
+            exit 2
+          fi
+          export TARGET_SHA
           node <<'NODE'
           const fs = require('fs');
           const q = JSON.parse(fs.readFileSync('automation/task-queue.json', 'utf8'));
-          if (q.schema_version !== 1 || q.project !== 'Sailor One') throw new Error('Unsupported queue schema');
-          if (!Array.isArray(q.tasks) || q.tasks.length === 0) throw new Error('Task queue is empty');
-          const ids = new Set();
-          for (const t of q.tasks) {
-            if (!t.id || ids.has(t.id)) throw new Error('Missing or duplicate task id: ' + t.id);
-            ids.add(t.id);
-            if (!Number.isInteger(t.priority) || !t.status || !Array.isArray(t.depends_on) || !Array.isArray(t.acceptance)) {
-              throw new Error('Invalid task record: ' + t.id);
-            }
+          const task = q.tasks.find(t => t.id === 'SO-001');
+          if (!task || task.runner !== 'verify_required_ci') throw new Error('No allowlisted runner for SO-001');
+          if (q.policy.cost_ceiling_inr !== 0 || q.policy.allow_merge !== false ||
+              q.policy.allow_production_deploy !== false || q.policy.allow_paid_services !== false) {
+            throw new Error('Safety policy check failed');
           }
-          for (const t of q.tasks) for (const dep of t.depends_on) if (!ids.has(dep)) throw new Error('Unknown dependency ' + dep + ' for ' + t.id);
-          if (q.policy.cost_ceiling_inr !== 0 || q.policy.allow_merge !== false || q.policy.allow_production_deploy !== false || q.policy.allow_paid_services !== false) {
-            throw new Error('Safety policy regression detected');
-          }
-          const pending = q.tasks.filter(t => !['done','cancelled'].includes(t.status)).length;
-          const done = q.tasks.length - pending;
-          fs.mkdirSync('coordinator-report', {recursive:true});
-          const report = [
-            '# Sailor One task queue run',
-            '',
-            '- Commit: ' + process.env.GITHUB_SHA,
-            '- Trigger: ' + process.env.GITHUB_EVENT_NAME,
-            '- Tasks: ' + q.tasks.length,
-            '- Done: ' + done,
-            '- Open/blocked: ' + pending,
-            '',
-            '## Next actions',
-            ...q.tasks.filter(t => !['done','cancelled'].includes(t.status)).sort((a,b)=>a.priority-b.priority).map(t => '- ['+t.id+'] '+t.title+' — '+t.status+'. Next: '+t.next_action)
-          ].join('\n');
-          fs.writeFileSync('coordinator-report/summary.md', report);
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'task_count='+q.tasks.length+'\nopen_count='+pending+'\n');
+          const ids = new Set(q.tasks.map(t => t.id));
+          for (const t of q.tasks) for (const d of t.depends_on || []) if (!ids.has(d)) throw new Error('Unknown dependency: ' + d);
+          console.log('Selected allowlisted task:', task.id, '-', task.title);
           NODE
 
-      - name: Publish run report
+          EXPECTED='["OpenChat MCP bridge","Backend server tests","Sailor One Backend CI","Sailor One Android APK"]'
+          export EXPECTED
+          mkdir -p coordinator-report
+          for attempt in $(seq 1 20); do
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$TARGET_SHA&per_page=100" > /tmp/runs.json
+            RESULT=$(node <<'NODE'
+          const fs = require('fs');
+          const expected = JSON.parse(process.env.EXPECTED);
+          const payload = JSON.parse(fs.readFileSync('/tmp/runs.json', 'utf8'));
+          const runs = payload.workflow_runs || [];
+          const selected = expected.map(name => {
+            const matches = runs.filter(r => r.name === name && r.head_sha === process.env.TARGET_SHA)
+              .sort((a,b) => new Date(b.created_at) - new Date(a.created_at));
+            return matches[0] || null;
+          });
+          const failed = selected.filter(r => r && r.status === 'completed' && r.conclusion !== 'success');
+          const missing = selected.filter(r => !r);
+          const incomplete = selected.filter(r => r && r.status !== 'completed');
+          const result = {
+            expected,
+            checks: selected.map((r,i) => ({
+              name: expected[i],
+              run_id: r?.id ?? null,
+              status: r?.status ?? 'not_found',
+              conclusion: r?.conclusion ?? null,
+              html_url: r?.html_url ?? null
+            })),
+            ready: missing.length === 0 && incomplete.length === 0 && failed.length === 0,
+            failed: failed.map(r => ({name:r.name, conclusion:r.conclusion, url:r.html_url})),
+            missing: missing.map((_,i)=>expected[selected.indexOf(null)])
+          };
+          fs.writeFileSync('coordinator-report/ci-evidence.json', JSON.stringify(result,null,2));
+          if (result.ready) process.stdout.write('ready');
+          else if (failed.length) process.stdout.write('failed');
+          else process.stdout.write('waiting');
+          NODE
+            )
+            if [[ "$RESULT" == "ready" ]]; then
+              echo "All four required CI workflows passed for $TARGET_SHA."
+              break
+            fi
+            if [[ "$RESULT" == "failed" ]]; then
+              cat coordinator-report/ci-evidence.json
+              echo "At least one required workflow failed." >&2
+              exit 1
+            fi
+            if [[ "$attempt" -eq 20 ]]; then
+              cat coordinator-report/ci-evidence.json
+              echo "Timed out waiting for all required CI workflows for $TARGET_SHA." >&2
+              exit 1
+            fi
+            sleep 30
+          done
+
+          node <<'NODE'
+          const fs = require('fs');
+          const e = JSON.parse(fs.readFileSync('coordinator-report/ci-evidence.json','utf8'));
+          const lines = [
+            '# Sailor One — bounded task execution report',
+            '',
+            '- Task: SO-001 — Verify current branch, PR and CI state',
+            '- Target commit: ' + process.env.TARGET_SHA,
+            '- Result: PASS',
+            '- Trigger: ' + process.env.GITHUB_EVENT_NAME,
+            '',
+            '## Required CI evidence',
+            ...e.checks.map(c => '- ['+c.name+']('+c.html_url+') — '+c.conclusion+' (run '+c.run_id+')'),
+            '',
+            '## Safety boundary',
+            '- Only the fixed SO-001 CI-verification runner was executable.',
+            '- No generated shell commands, application submissions, email sends, merges, deployments, or paid services were permitted.'
+          ];
+          fs.writeFileSync('coordinator-report/summary.md', lines.join('\n'));
+          NODE
+          echo "target_sha=$TARGET_SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Publish execution evidence
         uses: actions/upload-artifact@v4
         with:
-          name: sailor-one-coordinator-report
-          path: coordinator-report/summary.md
+          name: sailor-one-task-execution-report
+          path: coordinator-report/
           retention-days: 30
