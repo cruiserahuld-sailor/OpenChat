@@ -101,9 +101,31 @@ class SailorMemoryController extends Controller
 
     public function archiveMemory(string $id): JsonResponse
     {
-        $updated = DB::table('sailor_memory_entries')->where('id', $id)->where('owner_key', 'primary')
-            ->update(['active' => false, 'updated_at' => now()]);
-        return $updated ? response()->json(['archived' => true]) : response()->json(['error' => 'Memory entry not found'], 404);
+        $archived = DB::transaction(function () use ($id) {
+            $entry = DB::table('sailor_memory_entries')
+                ->where('id', $id)->where('owner_key', 'primary')->lockForUpdate()->first();
+            if (!$entry) return false;
+
+            DB::table('sailor_memory_events')->insert([
+                'id' => (string) Str::uuid(),
+                'memory_entry_id' => $id,
+                'event_type' => 'archived',
+                'previous_content' => $entry->content,
+                'current_content' => null,
+                'source_type' => 'user_reported',
+                'source_reference' => null,
+                'occurred_at' => now(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            DB::table('sailor_memory_entries')->where('id', $id)
+                ->update(['active' => false, 'updated_at' => now()]);
+            return true;
+        });
+
+        return $archived
+            ? response()->json(['archived' => true])
+            : response()->json(['error' => 'Memory entry not found'], 404);
     }
 
     public function applications(): JsonResponse
