@@ -49,10 +49,14 @@ public final class MainActivity extends Activity {
         db=new LocalDb(this);
         android.content.SharedPreferences setup=getSharedPreferences("sailor_one_setup",MODE_PRIVATE);
         if(!setup.getBoolean("documented_pipeline_seeded_v1",false)){
-            // Seed only a genuinely empty first-run database. Existing users' records,
-            // deletions and restored backups must never be repopulated on upgrade.
+            // Seed only a genuinely empty first-run database.
             if(db.count()==0) db.seedDocumentedPipelineIfEmpty();
             setup.edit().putBoolean("documented_pipeline_seeded_v1",true).apply();
+        }
+        if(!setup.getBoolean("gmail_confirmed_applications_seeded_v1",false)){
+            // Add only new, mailbox-confirmed records. This migration is idempotent and never deletes.
+            db.seedGmailConfirmedPipeline();
+            setup.edit().putBoolean("gmail_confirmed_applications_seeded_v1",true).apply();
         }
         home();
     }
@@ -481,6 +485,11 @@ public final class MainActivity extends Activity {
             Cursor existing=getReadableDatabase().rawQuery("SELECT 1 FROM opportunities WHERE company=? AND role=? AND location=? LIMIT 1",new String[]{co,ro,lo});
             boolean found=existing.moveToFirst();existing.close();
             if(!found)insertWithStatus(co,ro,de,li,lo,so,ap,no,status);
+        }
+        void seedGmailConfirmedPipeline(){
+            insertIfMissing("MSC Cruises","Guest Service Agent","Hotel Department / Guest Services","MSC Cruises","Shipboard","https://careers.msccruises.com/","https://careers.msccruises.com/","Application acknowledgement received by email on 20 Dec 2026. Awaiting review.","Applied");
+            insertIfMissing("EFFY Jewelry","Jewelry Specialists / Brand Ambassadors","Onboard Retail","EFFY","Shipboard","","","Separate application receipt email found 24 Dec 2026; awaiting review.","Applied");
+            insertIfMissing("EFFY Jewelry","Luxury Retail Associates / Brand Ambassadors","Onboard Retail","EFFY","Shipboard","","","Separate application receipt email found 24 Dec 2026; awaiting review.","Applied");
         }
         void seedDocumentedPipelineIfEmpty(){
             // Import every known pipeline entry idempotently. Never skip the rest merely
