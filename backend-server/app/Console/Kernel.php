@@ -7,21 +7,19 @@ use Illuminate\Foundation\Console\Kernel as ConsoleKernel;
 
 class Kernel extends ConsoleKernel
 {
-    /**
-     * Define the application's command schedule.
-     */
     protected function schedule(Schedule $schedule): void
     {
-        // $schedule->command('inspire')->hourly();
+        // Requires the host to run "php artisan schedule:run" every minute.
+        $schedule->command('sailor:jobs:scan --source-set=official-cruise')
+            ->dailyAt('02:30')
+            ->timezone('Asia/Kolkata')
+            ->withoutOverlapping()
+            ->runInBackground();
     }
 
-    /**
-     * Register the commands for the application.
-     */
     protected function commands(): void
     {
         $this->load(__DIR__.'/Commands');
-
         require base_path('routes/console.php');
     }
 }

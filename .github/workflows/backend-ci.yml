@@ -60,13 +60,19 @@ jobs:
         run: php artisan migrate:fresh --force
 
       - name: Import known recruitment pipeline
-        run: php artisan db:seed --class='Database\Seeders\SailorRecruitmentPipelineSeeder' --force
+        run: php artisan db:seed --class='Database\\Seeders\\SailorRecruitmentPipelineSeeder' --force
 
       - name: Import core career memory
-        run: php artisan db:seed --class='Database\Seeders\SailorCoreMemorySeeder' --force
+        run: php artisan db:seed --class='Database\\Seeders\\SailorCoreMemorySeeder' --force
+
+      - name: Import official shipboard job sources
+        run: php artisan db:seed --class='Database\\Seeders\\SailorJobSourceSeeder' --force
 
       - name: Verify API routes register
         run: php artisan route:list --path=api/sailor/v1
+
+      - name: Verify scanner command registers
+        run: php artisan list --raw | grep '^sailor:jobs:scan'
 
       - name: Run feature tests
         run: vendor/bin/phpunit
