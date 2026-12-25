@@ -6,23 +6,21 @@ Scope: static review of the current PR files; this is not a penetration test or 
 
 ## Findings
 
-### High — the Firebase owner identity boundary does not protect the current Sailor data APIs
+### High — mobile data APIs previously lacked Firebase owner authentication (route-level remediation committed; data partition remains single-owner)
 
-Evidence:
-- `backend-server/routes/api.php` places jobs, actions, memory, applications and AI endpoints under `sailor.execution`, a shared server-to-server bearer-token middleware.
-- The Firebase owner middleware is currently applied only to `/sailor/v1/mobile/session`.
-- `SailorAiController` reads memory rows using the fixed `owner_key = primary` and reads recruitment applications without a per-UID predicate.
+Initial evidence:
+- The original data endpoints were protected by `sailor.execution`, a server-to-server bearer-token middleware, while Firebase authentication protected only the mobile session handshake.
+- Controllers use the fixed `owner_key = primary` partition for the personal workspace.
 
-Impact:
-- The mobile Firebase handshake proves identity but does not yet authorize access to the data APIs.
-- Do not connect the Android client to these endpoints or expose the execution token to the APK until the data APIs enforce verified UID ownership and database queries are scoped to that UID.
+Remediation committed on 25 Dec 2026:
+- Added a separate `/api/sailor/v1/mobile/*` route group protected by `sailor.firebase.owner` and rate limiting.
+- Exposed mobile jobs, actions, memory, applications and AI routes only inside that Firebase-authenticated group.
+- Kept the original `/api/sailor/v1/*` execution-token routes server-to-server.
+- Added feature-test assertions that unauthenticated requests to mobile jobs, memory, applications, provider-state, AI response and write routes return 401.
 
-Required remediation:
-1. Add owner-authenticated mobile API routes (or apply the Firebase owner middleware to the existing data routes).
-2. Derive owner identity only from the verified middleware request attribute; never accept an owner UID from request JSON.
-3. Add owner UID columns/indexes and scope every read, update, archive, history, application, provider-state and usage query by the authenticated owner.
-4. Keep the execution-token routes strictly server-to-server and keep the token out of Android resources, assets and logs.
-5. Add cross-owner denial tests for every data family before integration.
+Remaining boundary:
+- This is intentionally a single-owner personal app. Firebase middleware checks the token subject against one configured `SAILOR_ONE_OWNER_FIREBASE_UID`, and workspace controllers use the fixed `primary` partition. Do not allow multiple Firebase UIDs or present this as a multi-user service without adding `owner_uid` scoping and cross-owner tests to every data table.
+- Route tests have been added but have not yet run in CI. Do not connect the Android client or mark the security gate passed until CI passes and the authenticated happy path is tested against the configured Firebase project.
 
 ### High — Android chat is not using the server-side provider router
 
@@ -35,7 +33,7 @@ Impact:
 - The Android chat transcript is locally stored; it is not yet using the backend's persistent Sailor One memory pipeline.
 
 Required remediation:
-1. Complete the UID-scoped API boundary first.
+1. Use the new Firebase-authenticated single-owner mobile API; verify its CI tests and live Firebase token flow first.
 2. Replace direct Android Gemini calls with an authenticated backend request.
 3. Keep provider credentials server-side; do not add API keys to Android resources.
 4. Add tests for primary-provider failure, fallback selection, quota cooldown, empty provider configuration and persistent memory continuity.
@@ -80,8 +78,8 @@ The API routes `chat/search`, `chat/init` and `chat/send` are not in the new Sai
 ## Gate before connecting app data to backend
 
 Do not mark the mobile/backend integration complete until:
-- Every data endpoint is UID-authenticated and owner-scoped.
-- Cross-owner tests pass.
+- Every mobile data endpoint is behind the allowlisted Firebase owner middleware; the legacy execution routes remain server-to-server only.
+- The single-owner partition assumption is documented and enforced; any multi-user expansion requires UID-scoped tables and cross-owner tests.
 - Android does not contain server/provider secrets.
 - Provider routing and persistent memory tests pass.
 - Physical-device sign-in, backup and restore tests pass.
@@ -89,4 +87,4 @@ Do not mark the mobile/backend integration complete until:
 
 ## Status
 
-Static review started; remediation and dynamic testing remain open. No merge, deployment, paid service activation, external message or job application submission was performed.
+Static review completed; Firebase-authenticated mobile route surface and unauthenticated-route tests committed. CI, authenticated happy-path, Android integration and dynamic testing remain open. No merge, deployment, paid service activation, external message or job application submission was performed.
