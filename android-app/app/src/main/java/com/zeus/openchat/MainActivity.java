@@ -116,17 +116,48 @@ public final class MainActivity extends Activity {
         TextView foot=label("PRIVATE LOCAL MODE  ·  Your records stay on this phone.",10,true,MUTED);foot.setPadding(0,dp(16),0,0);body.addView(foot);
     }
     private void refreshJobFeed() {
+        android.content.SharedPreferences prefs = getSharedPreferences("sailor_one_refresh", MODE_PRIVATE);
+        if (!new SailorApiClient().isConfigured()) {
+            prefs.edit().putString("job_feed_status", "backend_not_configured").apply();
+            home();
+            toast("Job feed is not connected yet. A secure HTTPS backend must be configured before jobs can be refreshed.");
+            return;
+        }
+        if (FirebaseApp.getApps(this).isEmpty()) {
+            prefs.edit().putString("job_feed_status", "firebase_not_configured").apply();
+            home();
+            toast("Firebase is not configured in this installation. The offline pipeline is still available.");
+            return;
+        }
+        FirebaseUser user;
+        try {
+            user = FirebaseAuth.getInstance(FirebaseApp.getInstance()).getCurrentUser();
+        } catch (IllegalStateException unavailable) {
+            prefs.edit().putString("job_feed_status", "firebase_unavailable").apply();
+            home();
+            toast("Secure account authentication is temporarily unavailable.");
+            return;
+        }
+        if (user == null) {
+            prefs.edit().putString("job_feed_status", "firebase_sign_in_required").apply();
+            home();
+            toast("Connect your secure account from Safety before syncing the job feed.");
+            return;
+        }
+
         Constraints constraints = new Constraints.Builder()
                 .setRequiredNetworkType(NetworkType.CONNECTED)
                 .build();
         OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(DailyJobRefreshWorker.class)
                 .setConstraints(constraints)
                 .build();
+        prefs.edit().putString("job_feed_status", "queued").apply();
         WorkManager.getInstance(this).enqueueUniqueWork(
                 "sailor-one-manual-job-refresh",
                 ExistingWorkPolicy.KEEP,
                 request);
-        toast("Saved job-feed refresh queued. It runs when network and secure backend access are available.");
+        home();
+        toast("Job-feed sync queued. This downloads leads already stored by the backend; it does not start the separate cruise-site scanner.");
     }
 
     private String dailyRefreshStatus() {
@@ -139,6 +170,9 @@ public final class MainActivity extends Activity {
                 : "Last attempt: " + format.format(new java.util.Date(attempted)) + ".";
         String statusLine;
         switch (status) {
+            case "queued":
+                statusLine = "Saved-feed sync is queued and waiting for Android's network constraints.";
+                break;
             case "backend_not_configured":
                 statusLine = "Secure backend URL is not configured.";
                 break;
@@ -437,8 +471,17 @@ public final class MainActivity extends Activity {
         for(EditText e:es){f.addView(e,new LinearLayout.LayoutParams(-1,dp(58)));}
         ScrollView sc=new ScrollView(this);sc.addView(f);
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Save your opportunity").setView(sc).setNegativeButton("CANCEL",null).setPositiveButton("SAVE LEAD",(d,w)->{
-            if(company.getText().toString().trim().isEmpty()||role.getText().toString().trim().isEmpty()){toast("Employer and role are required.");return;}
-            db.insert(company.getText().toString(),role.getText().toString(),dept.getText().toString(),brand.getText().toString(),location.getText().toString(),source.getText().toString(),apply.getText().toString(),closing.getText().toString()+"\n"+notes.getText().toString());toast("Opportunity saved to your private pipeline.");records();
+            String companyValue=company.getText().toString().trim();
+            String roleValue=role.getText().toString().trim();
+            String locationValue=location.getText().toString().trim();
+            String sourceValue=source.getText().toString().trim();
+            String applyValue=apply.getText().toString().trim();
+            if(companyValue.isEmpty()||roleValue.isEmpty()){toast("Employer and role are required.");return;}
+            if(!sourceValue.isEmpty()&&!SailorApiConfig.isValidHttpsUrl(sourceValue)){toast("Source URL must be a complete HTTPS address, for example https://careers.example.com/jobs.");return;}
+            if(!applyValue.isEmpty()&&!SailorApiConfig.isValidHttpsUrl(applyValue)){toast("Application URL must be a complete HTTPS address.");return;}
+            if(db.hasDuplicate(companyValue,roleValue,locationValue,sourceValue)){toast("This opportunity already appears in your pipeline. No duplicate was added.");return;}
+            db.insert(companyValue,roleValue,dept.getText().toString(),brand.getText().toString(),locationValue,sourceValue,applyValue,closing.getText().toString()+"\n"+notes.getText().toString());
+            toast("Opportunity saved to your private pipeline.");records();
         }).create();dialog.show();
     }
     private void records(){
@@ -754,6 +797,12 @@ public final class MainActivity extends Activity {
         LocalDb(Activity a){super(a,"sailor_one_local.db",null,2);}
         public void onCreate(SQLiteDatabase d){d.execSQL("CREATE TABLE opportunities(id INTEGER PRIMARY KEY AUTOINCREMENT,company TEXT NOT NULL,role TEXT NOT NULL,department TEXT,cruise_line TEXT,location TEXT,source_url TEXT,apply_url TEXT,status TEXT NOT NULL DEFAULT 'Interested',notes TEXT,created_at INTEGER NOT NULL)");}
         public void onUpgrade(SQLiteDatabase d,int o,int n){}
+        boolean hasDuplicate(String co,String ro,String lo,String so){
+            Cursor existing=getReadableDatabase().rawQuery(
+                    "SELECT 1 FROM opportunities WHERE lower(trim(company))=lower(trim(?)) AND lower(trim(role))=lower(trim(?)) AND lower(trim(COALESCE(location,'')))=lower(trim(?)) AND lower(trim(COALESCE(source_url,'')))=lower(trim(?)) LIMIT 1",
+                    new String[]{co,ro,lo,so});
+            boolean found=existing.moveToFirst();existing.close();return found;
+        }
         void insert(String co,String ro,String de,String li,String lo,String so,String ap,String no){insertWithStatus(co,ro,de,li,lo,so,ap,no,"Interested");}
         private void insertWithStatus(String co,String ro,String de,String li,String lo,String so,String ap,String no,String status){ContentValues v=new ContentValues();v.put("company",co.trim());v.put("role",ro.trim());v.put("department",de.trim());v.put("cruise_line",li.trim());v.put("location",lo.trim());v.put("source_url",so.trim());v.put("apply_url",ap.trim());v.put("status",status);v.put("notes",no.trim());v.put("created_at",System.currentTimeMillis());getWritableDatabase().insertOrThrow("opportunities",null,v);}
         private void insertIfMissing(String co,String ro,String de,String li,String lo,String so,String ap,String no,String status){
