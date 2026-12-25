@@ -122,6 +122,28 @@ class SailorMailEvidenceApiTest extends TestCase
         $this->assertSame('interview', DB::table('sailor_recruitment_applications')->where('id', $applicationId)->value('status'));
     }
 
+    public function test_owner_can_reject_a_proposal_without_changing_application_history(): void
+    {
+        $applicationId = $this->application('applied');
+        $response = $this->postJson('/api/sailor/v1/mail/evidence', [
+            'external_message_id' => 'gmail-wrong-role-321',
+            'subject' => 'Interview invitation',
+            'proposal' => [
+                'application_id' => $applicationId,
+                'status' => 'interview',
+                'status_basis' => 'interview_invitation',
+            ],
+        ])->assertCreated();
+        $proposalId = $response->json('proposal_id');
+
+        $this->postJson('/api/sailor/v1/mail/proposals/' . $proposalId . '/reject')
+            ->assertOk()
+            ->assertJsonPath('rejected', true);
+        $this->assertSame('applied', DB::table('sailor_recruitment_applications')->where('id', $applicationId)->value('status'));
+        $this->assertSame(0, DB::table('sailor_recruitment_events')->where('application_id', $applicationId)->count());
+        $this->postJson('/api/sailor/v1/mail/proposals/' . $proposalId . '/reject')->assertStatus(409);
+    }
+
     public function test_mail_endpoints_reject_unsupported_provider_and_invalid_proposal(): void
     {
         $this->postJson('/api/sailor/v1/mail/evidence', [
