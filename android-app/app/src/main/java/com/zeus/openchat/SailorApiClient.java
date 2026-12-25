@@ -112,6 +112,14 @@ final class SailorApiClient {
         }
     }
 
+    void rejectMailProposal(FirebaseUser user, String proposalId, Callback callback) {
+        if (proposalId == null || !proposalId.matches("[a-fA-F0-9-]{36}")) {
+            postError(callback, "Invalid mail proposal identifier.");
+            return;
+        }
+        request(user, "POST", "/sailor/v1/mobile/mail/proposals/" + proposalId + "/reject", new JSONObject(), callback);
+    }
+
     private void request(FirebaseUser user, String method, String path, JSONObject body, Callback callback) {
         if (!isConfigured()) {
             postError(callback, "Backend is not configured. Offline records remain available on this phone.");
