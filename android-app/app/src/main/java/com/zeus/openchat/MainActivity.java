@@ -40,7 +40,16 @@ public final class MainActivity extends Activity {
     private static final int FG=Color.rgb(242,249,245), MUTED=Color.rgb(166,193,180);
     private LocalDb db; private LinearLayout body; private String backupJson;
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
-    @Override public void onCreate(Bundle b){super.onCreate(b);db=new LocalDb(this);db.seedDocumentedPipelineIfEmpty();home();}
+    @Override public void onCreate(Bundle b){
+        super.onCreate(b);
+        db=new LocalDb(this);
+        android.content.SharedPreferences setup=getSharedPreferences("sailor_one_setup",MODE_PRIVATE);
+        if(!setup.getBoolean("documented_pipeline_seeded_v1",false)){
+            db.seedDocumentedPipelineIfEmpty();
+            setup.edit().putBoolean("documented_pipeline_seeded_v1",true).apply();
+        }
+        home();
+    }
     private GradientDrawable shape(int color,int radius){GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(dp(radius));return g;}
     private TextView label(String s,int size,boolean bold,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;}
     private Button btn(String s,boolean primary,Runnable r){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextSize(14);b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);b.setTextColor(primary?Color.rgb(4,28,19):MINT);b.setBackground(shape(primary?GREEN:PANEL2,14));b.setPadding(dp(12),dp(10),dp(12),dp(10));b.setMinHeight(dp(48));b.setOnClickListener(v->r.run());return b;}
