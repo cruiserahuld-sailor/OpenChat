@@ -36,7 +36,9 @@
       "title": "Validate Android app on a physical phone",
       "priority": 1,
       "status": "blocked_user_device_test",
-      "depends_on": ["SO-001"],
+      "depends_on": [
+        "SO-001"
+      ],
       "acceptance": [
         "Install APK",
         "Create/edit/delete opportunity",
@@ -51,7 +53,9 @@
       "title": "Complete Firebase identity recovery and backup round trip",
       "priority": 1,
       "status": "blocked_console_and_device",
-      "depends_on": ["SO-002"],
+      "depends_on": [
+        "SO-002"
+      ],
       "acceptance": [
         "Anonymous sign-in tested",
         "Recovery limitation resolved or clearly documented",
@@ -65,7 +69,9 @@
       "title": "Security and original OpenChat regression review",
       "priority": 1,
       "status": "in_progress",
-      "depends_on": ["SO-001"],
+      "depends_on": [
+        "SO-001"
+      ],
       "acceptance": [
         "Review auth boundaries and secret exposure",
         "Document plaintext SQLite and App Check limitations",
@@ -86,7 +92,10 @@
       "title": "Connect Android chat to backend provider router",
       "priority": 2,
       "status": "pending",
-      "depends_on": ["SO-003", "SO-004"],
+      "depends_on": [
+        "SO-003",
+        "SO-004"
+      ],
       "acceptance": [
         "UID-scoped backend access",
         "Provider secrets remain server-side",
@@ -100,7 +109,9 @@
       "title": "Implement official-source shipboard job discovery",
       "priority": 2,
       "status": "implemented_waiting_runtime",
-      "depends_on": ["SO-004"],
+      "depends_on": [
+        "SO-004"
+      ],
       "acceptance": [
         "Official sources registry",
         "Evidence URL and checked timestamp",
@@ -123,18 +134,27 @@
       "title": "Implement Gmail read-only recruitment inbox",
       "priority": 2,
       "status": "in_progress",
-      "depends_on": ["SO-004"],
+      "depends_on": [
+        "SO-004"
+      ],
       "acceptance": [
         "Read-only OAuth scope",
         "Gmail message ID dedupe",
         "Employer/application matching",
         "Evidence-backed proposed updates"
       ],
-      "next_action": "Implement server-side authorization-code OAuth using the documented one-use owner-bound state, exact gmail.readonly scope, encrypted refresh-token storage, verified mailbox profile, and explicit disconnect. Then add sync and approval tests; do not enable until owner supplies private Google OAuth settings and consents.",
+      "next_action": "Run backend CI and Gmail OAuth feature tests; fix any migration, route, state, scope, encryption or owner-gate failures. Then implement refresh-token lifecycle and read-only message sync with durable cursor and duplicate-safe ingestion. Do not enable until owner configures private Google OAuth settings, deployed HTTPS runtime and consents.",
       "evidence": {
         "design_document": "docs/gmail-readonly-oauth-design.md",
-        "design_commit": "23b0488e12b1a42af03feb2e2c902c73d1868598",
-        "result": "Security contract documented. OAuth endpoints, token storage, live Gmail sync, and owner consent are not implemented."
+        "implementation_commit": "32214846cb3eccddbc006206cd6caf06fd1b55ae",
+        "files": [
+          "backend-server/app/Http/Controllers/SailorGmailOAuthController.php",
+          "backend-server/database/migrations/2026_12_26_000007_create_sailor_gmail_oauth_tables.php",
+          "backend-server/routes/api.php",
+          "backend-server/tests/Feature/SailorGmailOAuthTest.php"
+        ],
+        "implemented": "Owner-authenticated authorization start/status/disconnect; rate-limited callback; one-use 10-minute hashed owner-bound state; exact gmail.readonly scope; mailbox profile verification; encrypted refresh-token persistence; no sync or UI wiring.",
+        "validation": "Feature tests added; CI result not yet available. No live OAuth credentials, consent, or deployment."
       }
     },
     {
@@ -142,7 +162,10 @@
       "title": "Implement approvals, daily command centre and notifications",
       "priority": 3,
       "status": "pending",
-      "depends_on": ["SO-006", "SO-007"],
+      "depends_on": [
+        "SO-006",
+        "SO-007"
+      ],
       "acceptance": [
         "Pending approvals visible",
         "Last/next run and logs visible",
@@ -156,7 +179,9 @@
     "mode": "bounded_allowlist",
     "max_parallel_tasks": 1,
     "retry_policy": "one workflow attempt per trigger; no automatic rerun of failures",
-    "allowed_runners": ["verify_queue_integrity"],
+    "allowed_runners": [
+      "verify_queue_integrity"
+    ],
     "forbidden_actions": [
       "arbitrary_shell_from_task_data",
       "merge",
@@ -166,6 +191,6 @@
       "job_application_submit"
     ],
     "evidence_retention_days": 30,
-    "note": "Only queue-integrity verification is currently executable. Official shipboard discovery code is implemented and CI-tested, but no backend runtime is deployed and the Laravel scheduler is not running; device, Firebase-console, Gmail OAuth/consent, live discovery, and external-action tasks remain blocked or pending until separately configured and tested."
+    "note": "Gmail OAuth foundation is implemented on the development branch with tests added but CI validation pending. It is not live: owner must configure private Google OAuth settings and HTTPS backend, run migrations, and consent. Official shipboard discovery is also implemented but awaits an approved backend runtime; device and Firebase-console tasks remain blocked. Only bounded queue-integrity verification is executable."
   }
 }
