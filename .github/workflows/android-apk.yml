@@ -52,7 +52,7 @@ jobs:
           set +e
           for attempt in 1 2 3; do
             log_file="$(mktemp)"
-            gradle --no-daemon --max-workers=2 assembleDebug --stacktrace 2>&1 | tee "$log_file"
+            gradle --no-daemon --max-workers=2 testDebugUnitTest assembleDebug --stacktrace 2>&1 | tee "$log_file"
             build_status=${PIPESTATUS[0]}
 
             if [ "$build_status" -eq 0 ]; then
