@@ -637,11 +637,7 @@ public final class MainActivity extends Activity {
         addFormField(optional,"Closing / follow-up date",closing);
         addFormField(optional,"Notes",notes);
 
-        Button detailsToggle=btn("SHOW OPTIONAL DETAILS",false,()->{
-            boolean expanded=optional.getVisibility()==View.VISIBLE;
-            optional.setVisibility(expanded?View.GONE:View.VISIBLE);
-            detailsToggle.setText(expanded?"SHOW OPTIONAL DETAILS":"HIDE OPTIONAL DETAILS");
-        });
+        Button detailsToggle=btn("SHOW OPTIONAL DETAILS",false,()->toggleOptionalDetails(optional));
         body.addView(detailsToggle,new LinearLayout.LayoutParams(-1,dp(46)));
         body.addView(optional,new LinearLayout.LayoutParams(-1,-2));
         gap(12);
@@ -684,6 +680,25 @@ public final class MainActivity extends Activity {
         field.setPadding(dp(12),dp(10),dp(12),dp(10));
         field.setMinHeight(dp(50));
         target.addView(field,new LinearLayout.LayoutParams(-1,dp(52)));
+    }
+
+    private void toggleOptionalDetails(LinearLayout optional){
+        boolean expanded=optional.getVisibility()==View.VISIBLE;
+        optional.setVisibility(expanded?View.GONE:View.VISIBLE);
+        View parent=(View)optional.getParent();
+        if(parent instanceof LinearLayout){
+            LinearLayout container=(LinearLayout)parent;
+            for(int i=0;i<container.getChildCount();i++){
+                View child=container.getChildAt(i);
+                if(child instanceof Button){
+                    CharSequence title=((Button)child).getText();
+                    if("SHOW OPTIONAL DETAILS".contentEquals(title)||"HIDE OPTIONAL DETAILS".contentEquals(title)){
+                        ((Button)child).setText(expanded?"SHOW OPTIONAL DETAILS":"HIDE OPTIONAL DETAILS");
+                        break;
+                    }
+                }
+            }
+        }
     }
 
     private void records(){
