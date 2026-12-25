@@ -50,7 +50,27 @@
       "evidence": {
         "test_plan": "docs/android-device-validation.md",
         "test_plan_commit": "6b94cbbc52fe114718d0b42c0b54b1574d1f5c5a",
-        "status": "waiting_for_owner_device_validation"
+        "status": "waiting_for_owner_device_validation",
+        "workflow_run_id": 51831416770,
+        "workflow_url": "https://github.com/cruiserahuld-sailor/OpenChat/actions/runs/51831416770",
+        "verified_commit": "bf3a956393b932b3a9c3480e81c1ade453f7553e",
+        "result": "success",
+        "artifacts": [
+          {
+            "name": "sailor-one-android-debug-apk",
+            "artifact_id": 17866281788,
+            "sha256": "94188743b9f3467db2c77bb8ea827a75f52a8ecf426ae322a192171b701dea6d",
+            "expires_at": "2027-01-24T18:50:11Z",
+            "extracted_apk": "sailor-one-current/debug/app-debug.apk"
+          },
+          {
+            "name": "sailor-one-play-integrity-sideload-apk",
+            "artifact_id": 17865064840,
+            "sha256": "3940cae9586673ba6194f7483e7836bceed60ed8c907a8662451b1990f5747e8",
+            "expires_at": "2027-01-24T18:50:13Z",
+            "extracted_apk": "sailor-one-current/play-integrity/app-playIntegrity.apk"
+          }
+        ]
       }
     },
     {
@@ -82,7 +102,7 @@
         "Document plaintext SQLite and App Check limitations",
         "Run original web workflow regression tests"
       ],
-      "next_action": "Verify live Firebase owner sign-in against configured project; then run full OpenChat regression/security review and Android integration gate. Keep mobile API single-owner only.",
+      "next_action": "Continue static/controller review of legacy public OpenChat chat routes and original web regressions; keep live Firebase, physical-device and dynamic browser checks explicitly open.",
       "evidence": {
         "review_commit": "606362576e5bf94360109a2d9ac45e00f63df6ae",
         "mobile_auth_routes_commit": "79bfa83d12a35775e7d4728f92946116e8ad99e4",
@@ -215,6 +235,6 @@
       "job_application_submit"
     ],
     "evidence_retention_days": 30,
-    "note": "Gmail OAuth and bounded read-only sync, conservative employer/application matching, and Android Email controls are implemented on the development branch. Backend server tests pass (59 tests, 309 assertions); latest backend CI, MCP bridge CI, and Android APK CI all pass on PR head cdbd02498738c2d5b180166d9a22a37e13966c49. Both Android APK artifacts are available until 2027-01-24. Gmail is not live until owner configures private Google OAuth settings, an approved HTTPS backend runtime, runs migrations, and consents. Official shipboard scanner also awaits approved backend runtime; physical-device/Firebase-console tasks remain blocked."
+    "note": "Current PR head bf3a956393b932b3a9c3480e81c1ade453f7553e: backend tests (59 tests, 309 assertions), Sailor One Backend CI, MCP bridge CI (8 tests) and Android APK CI all pass. Latest Android debug and Play Integrity sideload artifacts are uploaded and SHA-256 verified; physical-device validation remains owner-blocked. Gmail and official job scanner are not live until private OAuth/backend runtime setup and consent. No merge, deployment, or paid service activation."
   }
 }
