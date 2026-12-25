@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use App\Services\Sailor\FreeAiRouter;
 use Tests\TestCase;
 
 class SailorMemoryApiTest extends TestCase
