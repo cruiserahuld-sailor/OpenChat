@@ -149,7 +149,7 @@ public final class MainActivity extends Activity {
         toolbar.setPadding(dp(12), dp(6), dp(12), dp(6));
         toolbar.setBackgroundColor(Color.rgb(12, 17, 32));
         TextView brand = new TextView(this);
-        brand.setText("ZEUS");
+        brand.setText("SAILOR ONE");
         brand.setTextColor(Color.WHITE);
         brand.setTextSize(17);
         brand.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
@@ -167,6 +167,7 @@ public final class MainActivity extends Activity {
         webView = new WebView(this);
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
+        settings.setSafeBrowsingEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
         settings.setAllowFileAccess(false);
