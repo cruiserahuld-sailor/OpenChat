@@ -310,6 +310,9 @@ class SailorGmailOAuthController extends Controller
                 'message' => 'Recent message metadata and bounded snippets were read. No attachments or message modifications were requested.',
             ], 200, ['Cache-Control' => 'no-store']);
         } catch (Throwable $error) {
+            if (app()->environment('testing')) {
+                throw $error;
+            }
             report($error);
             return $this->error('Gmail sync failed safely. Existing evidence and sync checkpoint were preserved.', 502);
         }
