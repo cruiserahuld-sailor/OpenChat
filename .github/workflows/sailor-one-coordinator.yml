@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: sailor-one-bounded-executor
+  group: sailor-one-bounded-executor-v2
   cancel-in-progress: false
 
 jobs:
