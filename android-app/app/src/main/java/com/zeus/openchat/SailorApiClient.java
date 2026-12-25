@@ -85,6 +85,22 @@ final class SailorApiClient {
         request(user, "POST", "/sailor/v1/mobile/memory/upsert", memory, callback);
     }
 
+    void getMailEvidence(FirebaseUser user, Callback callback) {
+        request(user, "GET", "/sailor/v1/mobile/mail/evidence", null, callback);
+    }
+
+    void getMailProposals(FirebaseUser user, Callback callback) {
+        request(user, "GET", "/sailor/v1/mobile/mail/proposals?review_status=pending_review", null, callback);
+    }
+
+    void approveMailProposal(FirebaseUser user, String proposalId, Callback callback) {
+        if (proposalId == null || !proposalId.matches("[a-fA-F0-9-]{36}")) {
+            postError(callback, "Invalid mail proposal identifier.");
+            return;
+        }
+        request(user, "POST", "/sailor/v1/mobile/mail/proposals/" + proposalId + "/approve", new JSONObject(), callback);
+    }
+
     void respond(FirebaseUser user, String prompt, String taskType, Callback callback) {
         try {
             JSONObject body = new JSONObject();
