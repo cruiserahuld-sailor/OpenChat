@@ -241,7 +241,11 @@ public final class MainActivity extends Activity {
                     String id=item.optString("id","");
                     String title=item.optString("employer","Employer")+" · "+item.optString("role","Role");
                     String detail="Current: "+item.optString("current_status","unknown")+"\nProposed: "+item.optString("proposed_status","unknown")
-                            +"\nEvidence: "+item.optString("subject","Email")+" · confidence "+item.optString("confidence","n/a");
+                            +"\nFrom: "+item.optString("sender","Unknown sender")
+                            +"\nReceived: "+item.optString("received_at","Date unavailable")
+                            +"\nEvidence: "+item.optString("subject","Email")+" · "+item.optString("classification","general")
+                            +"\nExcerpt: "+item.optString("snippet","No excerpt available")
+                            +"\nConfidence: "+item.optString("confidence","n/a");
                     card(title,detail);
                     if(!id.isEmpty()) {
                         body.addView(btn("APPROVE THIS STATUS UPDATE",false,()->approveMailProposal(user,id,target)),

@@ -90,7 +90,10 @@ class SailorMailEvidenceApiTest extends TestCase
         $this->getJson('/api/sailor/v1/mail/proposals')
             ->assertOk()
             ->assertJsonPath('data.0.current_status', 'applied')
-            ->assertJsonPath('data.0.proposed_status', 'interview');
+            ->assertJsonPath('data.0.proposed_status', 'interview')
+            ->assertJsonPath('data.0.sender', 'recruiter@example.com')
+            ->assertJsonPath('data.0.snippet', 'We would like to invite you to interview.')
+            ->assertJsonPath('data.0.classification', 'interview');
 
         $this->postJson('/api/sailor/v1/mail/proposals/' . $proposalId . '/approve')
             ->assertOk()

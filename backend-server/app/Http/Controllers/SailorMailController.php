@@ -113,7 +113,7 @@ class SailorMailController extends Controller
             ->select([
                 'p.id', 'p.application_id', 'p.proposed_status', 'p.status_basis',
                 'p.confidence', 'p.review_status', 'p.created_at',
-                'e.sender', 'e.subject', 'e.received_at', 'e.external_message_id',
+                'e.sender', 'e.subject', 'e.snippet', 'e.classification', 'e.received_at', 'e.external_message_id',
                 'a.employer', 'a.role', 'a.status as current_status',
             ])
             ->orderByDesc('p.created_at')
