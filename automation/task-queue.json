@@ -13,16 +13,23 @@
       "id": "SO-001",
       "title": "Validate task queue, dependency graph and zero-cost guardrails",
       "priority": 1,
-      "status": "in_progress",
+      "status": "done",
       "depends_on": [],
       "acceptance": [
         "Queue schema and task records validate",
         "All dependencies exist and the graph is acyclic",
         "Zero-cost/no-merge/no-deploy policy remains enforced"
       ],
-      "next_action": "Run bounded queue-integrity verification",
+      "next_action": "Proceed to SO-004 security and original OpenChat regression review",
       "runner": "verify_queue_integrity",
-      "execution_mode": "allowlisted_read_only"
+      "execution_mode": "allowlisted_read_only",
+      "completed_at": "2026-12-25T11:43:57Z",
+      "evidence": {
+        "workflow_run_id": 51779738123,
+        "workflow_url": "https://github.com/cruiserahuld-sailor/OpenChat/actions/runs/51779738123",
+        "verified_commit": "1f87f65bf796fbf23440bde8d0d632601647be09",
+        "result": "success"
+      }
     },
     {
       "id": "SO-002",
