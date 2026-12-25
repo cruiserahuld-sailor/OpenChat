@@ -170,6 +170,7 @@ public final class MainActivity extends Activity {
         LinearLayout stats=new LinearLayout(this);stats.setOrientation(0);
         stat(stats,""+db.count(),"SAVED LEADS");stat(stats,""+db.countStatus("Applied"),"APPLIED");stat(stats,""+db.countStatus("Interview"),"INTERVIEWS");
         p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(10);body.addView(stats,p);
+        renderFollowUps();
         if(db.count()>0) pipelineChart();
         card("PIPELINE SNAPSHOT",db.count()==0?"No applications have been added yet. Your tracker starts empty rather than inventing historical applications. Open Discover to browse sources or save a real opportunity.":db.countStatus("Applied")+" submitted applications, "+db.countStatus("Assessment")+" in assessment, and "+db.countStatus("Interview")+" interview-stage records. Open My Pipeline to see each employer and role. These are your saved records, not live vacancy claims.");
         card("Your target roles","HOTEL DEPARTMENT  ·  Guest Services · Front Desk · Reception · Purser\n\nONBOARD RETAIL  ·  Retail Sales · Effy · Harding+ · Starboard · Park West");
@@ -179,6 +180,24 @@ public final class MainActivity extends Activity {
         card("Recruitment rule","₹0 recruitment fee. Never pay for placement, an interview or a guaranteed job. A saved lead is not verified until its employer and recruitment channel are checked.");
         body.addView(btn("ACCOUNT & SAFETY SETTINGS",false,this::safety),new LinearLayout.LayoutParams(-1,dp(46)));
         TextView foot=label("PRIVATE LOCAL MODE  ·  Your records stay on this phone.",10,true,MUTED);foot.setPadding(0,dp(16),0,0);body.addView(foot);
+    }
+    private void renderFollowUps(){
+        Cursor cursor=db.followUps();
+        StringBuilder summary=new StringBuilder();
+        int shown=0;
+        long now=System.currentTimeMillis();
+        java.text.SimpleDateFormat format=new java.text.SimpleDateFormat("dd MMM yyyy",java.util.Locale.getDefault());
+        while(cursor.moveToNext()&&shown<5){
+            long due=cursor.getLong(cursor.getColumnIndexOrThrow("follow_up_at"));
+            String company=cursor.getString(cursor.getColumnIndexOrThrow("company"));
+            String role=cursor.getString(cursor.getColumnIndexOrThrow("role"));
+            if(shown>0)summary.append("\n\n");
+            summary.append(due<now?"OVERDUE  ":"UPCOMING  ").append(format.format(new java.util.Date(due)))
+                    .append("\n").append(company).append(" · ").append(role);
+            shown++;
+        }
+        cursor.close();
+        card("FOLLOW-UP REMINDERS",shown==0?"No follow-up dates are scheduled. Add a YYYY-MM-DD date to an opportunity to see it here.":summary.toString());
     }
     private void renderSavedJobFeed() {
         android.content.SharedPreferences prefs = getSharedPreferences("sailor_one_refresh", MODE_PRIVATE);
@@ -1170,6 +1189,7 @@ public final class MainActivity extends Activity {
         void insert(String co,String ro,String de,String li,String lo,String so,String ap,String no,long followUpAt){insertWithStatus(co,ro,de,li,lo,so,ap,no,"Interested",followUpAt);}
         private void insertWithStatus(String co,String ro,String de,String li,String lo,String so,String ap,String no,String status,long followUpAt){SQLiteDatabase database=getWritableDatabase();database.beginTransaction();try{long now=System.currentTimeMillis();ContentValues v=new ContentValues();v.put("company",co.trim());v.put("role",ro.trim());v.put("department",de.trim());v.put("cruise_line",li.trim());v.put("location",lo.trim());v.put("source_url",so.trim());v.put("apply_url",ap.trim());v.put("status",status);v.put("notes",no.trim());v.put("created_at",now);if(followUpAt>0L)v.put("follow_up_at",followUpAt);else v.putNull("follow_up_at");long id=database.insertOrThrow("opportunities",null,v);ContentValues event=new ContentValues();event.put("opportunity_id",id);event.putNull("from_status");event.put("to_status",status);event.put("changed_at",now);event.put("note","Initial stage recorded when this opportunity was saved.");database.insertOrThrow("opportunity_status_history",null,event);database.setTransactionSuccessful();}finally{database.endTransaction();}}
         Cursor all(){return getReadableDatabase().rawQuery("SELECT * FROM opportunities ORDER BY created_at DESC",null);}
+        Cursor followUps(){return getReadableDatabase().rawQuery("SELECT id,company,role,follow_up_at FROM opportunities WHERE follow_up_at IS NOT NULL ORDER BY follow_up_at ASC",null);}
         int count(){return scalar("SELECT COUNT(*) FROM opportunities");}
         int countStatus(String s){Cursor c=getReadableDatabase().rawQuery("SELECT COUNT(*) FROM opportunities WHERE status=?",new String[]{s});c.moveToFirst();int n=c.getInt(0);c.close();return n;}
         int scalar(String q){Cursor c=getReadableDatabase().rawQuery(q,null);c.moveToFirst();int n=c.getInt(0);c.close();return n;}
