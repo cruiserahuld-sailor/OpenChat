@@ -149,8 +149,8 @@ public final class MainActivity extends Activity {
         return "Last saved-feed sync: " + format.format(new java.util.Date(last))
                 + " · " + prefs.getInt("job_feed_count", 0)
                 + " backend leads available. " + scanLine
-                + (scanSummary.isEmpty() ? "" : "\\n" + scanSummary)
-                + "\\nThe phone sync reads backend leads; the backend scanner is a separate scheduled process.";
+                + (scanSummary.isEmpty() ? "" : "\n" + scanSummary)
+                + "\nThe phone sync reads backend leads; the backend scanner is a separate scheduled process.";
     }
 
     private void pipelineChart(){
