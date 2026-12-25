@@ -101,6 +101,50 @@ class SailorJobDiscoveryCommandTest extends TestCase
         $this->assertStringContainsString('onboard cruise ship team', $lead->notes);
     }
 
+    public function test_child_page_http_failures_mark_the_scan_partial_instead_of_successful(): void
+    {
+        SailorJobSource::create([
+            'source_set' => 'official-cruise',
+            'employer' => 'Example Cruise Line',
+            'source_type' => 'official_careers',
+            'source_url' => 'https://careers.example.com/ship/',
+            'source_url_hash' => hash('sha256', 'https://careers.example.com/ship/'),
+            'active' => true,
+            'max_pages' => 10,
+        ]);
+
+        $posting = [
+            '@context' => 'https://schema.org',
+            '@type' => 'JobPosting',
+            'title' => 'Guest Services Officer',
+            'description' => 'Join our onboard cruise ship team supporting guest services.',
+            'url' => 'https://careers.example.com/ship/jobs/guest-services-officer',
+            'hiringOrganization' => ['name' => 'Example Cruise Line'],
+        ];
+        $html = '<html><head><script type="application/ld+json">'
+            . json_encode($posting, JSON_THROW_ON_ERROR)
+            . '</script></head><body><a href="/jobs/failed">More shipboard jobs</a></body></html>';
+
+        Http::fake(function ($request) use ($html) {
+            if (str_ends_with($request->url(), '/jobs/failed')) {
+                return Http::response('Upstream unavailable', 503);
+            }
+            return Http::response($html, 200);
+        });
+
+        $this->artisan('sailor:jobs:scan', ['--source-set' => 'official-cruise'])->assertExitCode(1);
+
+        $this->assertDatabaseHas('sailor_job_scan_runs', [
+            'source_set' => 'official-cruise',
+            'status' => 'partial',
+            'sources_checked' => 1,
+            'jobs_found' => 1,
+            'new_jobs' => 1,
+        ]);
+        $source = SailorJobSource::firstOrFail();
+        $this->assertStringContainsString('HTTP 503', $source->last_error);
+    }
+
     public function test_scanner_rejects_non_https_sources(): void
     {
         SailorJobSource::create([
