@@ -27,6 +27,7 @@ import com.google.firebase.ai.type.Content;
 import com.google.firebase.ai.type.GenerateContentResponse;
 import com.google.firebase.ai.type.GenerativeBackend;
 
+import org.json.JSONArray;
 import java.util.ArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -62,6 +63,7 @@ public final class ChatActivity extends Activity {
         bar.addView(composer,new LinearLayout.LayoutParams(0,-2,1));
         send=button("SEND",this::sendMessage);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(dp(78),dp(52));sp.leftMargin=dp(8);bar.addView(send,sp);root.addView(bar);
         setContentView(root);
+        restoreTranscript();
         if(FirebaseApp.getApps(this).isEmpty()){
             bubble("SETUP REQUIRED","Sailor One needs its Firebase project configuration before AI chat can connect. Add your own google-services.json after completing the no-card Firebase setup.",false);
             send.setEnabled(false);
@@ -69,7 +71,7 @@ public final class ChatActivity extends Activity {
             try {
                 GenerativeModel ai=FirebaseAI.getInstance(GenerativeBackend.googleAI()).generativeModel("gemini-2.5-flash");
                 model=GenerativeModelFutures.from(ai);
-                bubble("SAILOR ONE","Hi! I'm ready to help with Hotel Department and onboard retail applications. Tell me about a vacancy, recruiter message, assessment or follow-up. I won't claim an application was submitted unless you confirm it.",false);
+                if(transcript.isEmpty()) bubble("SAILOR ONE","Hi! I'm ready to help with Hotel Department and onboard retail applications. Tell me about a vacancy, recruiter message, assessment or follow-up. I won't claim an application was submitted unless you confirm it.",false);
             } catch(Exception e) {
                 bubble("CONNECTION ISSUE","Firebase AI could not initialise. Check that AI Logic is enabled for the Gemini Developer API on the Spark plan and that Firebase is configured.",false);
                 send.setEnabled(false);
@@ -125,7 +127,7 @@ public final class ChatActivity extends Activity {
                 .show();
             return;
         }
-        composer.setText("");bubble("YOU",message,true);transcript.add("User: "+message);
+        composer.setText("");bubble("YOU",message,true);addTranscript("User: "+message);
         send.setEnabled(false);send.setText("…");
         Content prompt=new Content.Builder().addText(systemPrompt()+"\n\nRespond to this message: "+message).build();
         ListenableFuture<GenerateContentResponse> future=model.generateContent(prompt);
@@ -133,7 +135,7 @@ public final class ChatActivity extends Activity {
             @Override public void onSuccess(GenerateContentResponse response){
                 String reply=response.getText();if(reply==null||reply.trim().isEmpty())reply="I couldn't produce a reply. Please try again.";
                 final String safeReply = reply;
-                transcript.add("Sailor One: "+safeReply);
+                addTranscript("Sailor One: "+safeReply);
                 runOnUiThread(()->{bubble("SAILOR ONE",safeReply,false);send.setEnabled(true);send.setText("SEND");});
             }
             @Override public void onFailure(Throwable error){
@@ -144,6 +146,28 @@ public final class ChatActivity extends Activity {
                 runOnUiThread(()->{bubble("AI TEMPORARILY UNAVAILABLE",notice,false);send.setEnabled(true);send.setText("SEND");});
             }
         },MoreExecutors.directExecutor());
+    }
+
+    private void restoreTranscript() {
+        JSONArray saved = ChatMemoryStore.load(this);
+        for (int i = 0; i < saved.length(); i++) {
+            String item = saved.optString(i, "");
+            if (item.isEmpty()) continue;
+            transcript.add(item);
+            int separator = item.indexOf(": ");
+            String who = separator > 0 ? item.substring(0, separator) : "SAILOR ONE";
+            String body = separator > 0 ? item.substring(separator + 2) : item;
+            bubble(who.equals("User") ? "YOU" : who.toUpperCase(java.util.Locale.ROOT), body, who.equals("User"));
+        }
+    }
+
+    private void addTranscript(String item) {
+        transcript.add(item);
+        while (transcript.size() > 60) transcript.remove(0);
+        JSONArray saved = new JSONArray();
+        for (String message : transcript) saved.put(message);
+        try { ChatMemoryStore.save(this, saved); }
+        catch (Exception ignored) { /* Chat remains usable if encrypted storage is unavailable. */ }
     }
 
     @Override protected void onDestroy(){super.onDestroy();worker.shutdownNow();}
