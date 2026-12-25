@@ -1,11 +1,11 @@
 <?php
 
-use App\\Http\\Api\\Controllers\\MessageController;
-use App\\Http\\Controllers\\SailorAiController;
-use App\\Http\\Controllers\\SailorExecutionController;
-use App\\Http\\Controllers\\SailorMemoryController;
-use Illuminate\\Http\\Request;
-use Illuminate\\Support\\Facades\\Route;
+use App\Http\Api\Controllers\MessageController;
+use App\Http\Controllers\SailorAiController;
+use App\Http\Controllers\SailorExecutionController;
+use App\Http\Controllers\SailorMemoryController;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 
 Route::post('chat/search', [MessageController::class, 'sendSearchRequest']);
 Route::get('chat/init', [MessageController::class, 'initChat']);
