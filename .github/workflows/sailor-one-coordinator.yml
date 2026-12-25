@@ -26,12 +26,14 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
 
       - name: Validate selected task and execute fixed checks
         shell: bash
         run: |
           set -euo pipefail
-          git show --check --oneline HEAD
+          git diff --check HEAD^ HEAD
           node <<'NODE'
           const fs = require('fs');
           const q = JSON.parse(fs.readFileSync('automation/task-queue.json', 'utf8'));
@@ -49,7 +51,7 @@ jobs:
             if (!t.id || ids.has(t.id)) throw new Error('Missing or duplicate task ID: ' + t.id);
             ids.add(t.id);
             if (!Number.isInteger(t.priority) || !t.status || !Array.isArray(t.depends_on) ||
-                !Array.isArray(t.acceptance) || !Array.isArray(t.runner ? [t.runner] : [])) {
+                !Array.isArray(t.acceptance) || (t.runner !== undefined && typeof t.runner !== 'string')) {
               throw new Error('Malformed task record: ' + t.id);
             }
           }
