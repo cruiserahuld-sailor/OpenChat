@@ -34,5 +34,5 @@ Download the APK on Android, open it, allow installation from that source if And
 - This is an initial WebView client, not yet a fully native Compose redesign.
 - No server is bundled in the APK.
 - The APK cannot work until a private HTTPS OpenChat server exists.
-- Passwords are kept in memory only and must be entered again after restarting the app.
+- Dashboard credentials are encrypted at rest with Android Keystore and can be reused for the same HTTPS origin. Execution API credentials are not yet collected by the Android client.
 - A signed release build, application icon, offline behaviour, push notifications, and device-level biometric unlock are not implemented yet.
