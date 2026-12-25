@@ -1,0 +1,113 @@
+package com.zeus.openchat;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import androidx.annotation.NonNull;
+import androidx.work.Worker;
+import androidx.work.WorkerParameters;
+
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.HashSet;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+
+/**
+ * Daily on-device synchronisation of already-discovered job leads from the
+ * owner's secure Sailor One backend. This does not crawl public career sites.
+ */
+public final class DailyJobRefreshWorker extends Worker {
+    public DailyJobRefreshWorker(@NonNull Context context, @NonNull WorkerParameters params) {
+        super(context, params);
+    }
+
+    @NonNull
+    @Override
+    public Result doWork() {
+        SharedPreferences prefs = getApplicationContext()
+                .getSharedPreferences("sailor_one_refresh", Context.MODE_PRIVATE);
+        if (BuildConfig.SAILOR_API_BASE_URL == null || BuildConfig.SAILOR_API_BASE_URL.trim().isEmpty()) {
+            prefs.edit().putString("job_feed_status", "backend_not_configured").apply();
+            return Result.failure();
+        }
+
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        if (user == null) {
+            prefs.edit().putString("job_feed_status", "firebase_sign_in_required").apply();
+            return Result.retry();
+        }
+
+        CountDownLatch latch = new CountDownLatch(1);
+        AtomicReference<JSONObject> response = new AtomicReference<>();
+        AtomicReference<String> failure = new AtomicReference<>();
+        new SailorApiClient().getJobs(user, new SailorApiClient.Callback() {
+            @Override public void onSuccess(JSONObject value) {
+                response.set(value);
+                latch.countDown();
+            }
+            @Override public void onError(String message) {
+                failure.set(message);
+                latch.countDown();
+            }
+        });
+
+        try {
+            if (!latch.await(25, TimeUnit.SECONDS)) {
+                prefs.edit().putString("job_feed_status", "sync_timeout").apply();
+                return Result.retry();
+            }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            return Result.retry();
+        }
+
+        JSONObject payload = response.get();
+        if (payload == null) {
+            prefs.edit().putString("job_feed_status",
+                    failure.get() == null ? "sync_failed" : failure.get()).apply();
+            return Result.retry();
+        }
+
+        JSONArray leads = payload.optJSONArray("data");
+        if (leads == null) leads = new JSONArray();
+        Set<String> currentIds = new HashSet<>();
+        for (int i = 0; i < leads.length(); i++) {
+            JSONObject lead = leads.optJSONObject(i);
+            if (lead == null) continue;
+            String id = lead.optString("id", "");
+            if (!id.isEmpty()) currentIds.add(id);
+        }
+
+        Set<String> previousIds = new HashSet<>();
+        try {
+            JSONArray previous = new JSONArray(prefs.getString("job_feed_ids", "[]"));
+            for (int i = 0; i < previous.length(); i++) {
+                String id = previous.optString(i, "");
+                if (!id.isEmpty()) previousIds.add(id);
+            }
+        } catch (Exception ignored) {
+            // A malformed cache is treated as an empty prior snapshot, never as job data.
+        }
+        int newlyAvailable = 0;
+        for (String id : currentIds) if (!previousIds.contains(id)) newlyAvailable++;
+
+        JSONArray idSnapshot = new JSONArray();
+        for (String id : currentIds) idSnapshot.put(id);
+        prefs.edit()
+                .putString("job_feed_json", payload.toString())
+                .putString("job_feed_ids", idSnapshot.toString())
+                .putInt("job_feed_count", leads.length())
+                .putLong("job_feed_last_success", System.currentTimeMillis())
+                .putString("job_feed_status", "success")
+                .putInt("job_feed_new_count", newlyAvailable)
+                .apply();
+        return Result.success();
+    }
+}

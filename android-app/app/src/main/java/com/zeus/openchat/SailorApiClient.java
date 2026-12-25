@@ -56,6 +56,10 @@ final class SailorApiClient {
         request(user, "GET", "/sailor/v1/mobile/session", null, callback);
     }
 
+    void getJobs(FirebaseUser user, Callback callback) {
+        request(user, "GET", "/sailor/v1/mobile/jobs", null, callback);
+    }
+
     void getApplications(FirebaseUser user, Callback callback) {
         request(user, "GET", "/sailor/v1/mobile/applications", null, callback);
     }

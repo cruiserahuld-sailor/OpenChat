@@ -26,6 +26,11 @@ import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
+import androidx.work.Constraints;
+import androidx.work.ExistingWorkPolicy;
+import androidx.work.NetworkType;
+import androidx.work.OneTimeWorkRequest;
+import androidx.work.WorkManager;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -90,7 +95,11 @@ public final class MainActivity extends Activity {
         LinearLayout hero=new LinearLayout(this);hero.setOrientation(1);hero.setPadding(dp(18),dp(19),dp(18),dp(19));hero.setBackground(shape(PANEL2,22));
         hero.addView(label("YOUR NEXT CHAPTER",10,true,MINT));TextView h=label("Get ship-ready.\nGet hired. Get onboard.",25,true,FG);h.setLineSpacing(dp(2),1f);LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,-2);hp.topMargin=dp(8);hero.addView(h,hp);
         TextView target=label("JOINING TARGET  ·  FEBRUARY 2027 ONWARD",11,true,GOLD);target.setPadding(0,dp(12),0,dp(12));hero.addView(target);
-        hero.addView(btn("+ FIND & SAVE AN OPPORTUNITY",true,this::add));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(15);body.addView(hero,p);animate(hero);
+        hero.addView(btn("+ FIND & SAVE AN OPPORTUNITY",true,this::add));
+        LinearLayout.LayoutParams refreshParams = new LinearLayout.LayoutParams(-1, dp(50));
+        refreshParams.topMargin = dp(10);
+        body.addView(btn("↻ REFRESH SAVED JOB FEED", false, this::refreshJobFeed), refreshParams);
+        card("DAILY REFRESH STATUS", dailyRefreshStatus());LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(15);body.addView(hero,p);animate(hero);
         gap(7);
         body.addView(label("YOUR JOB SEARCH",17,true,FG));gap(2);
         LinearLayout stats=new LinearLayout(this);stats.setOrientation(0);
@@ -105,6 +114,36 @@ public final class MainActivity extends Activity {
         card("Recruitment rule","₹0 recruitment fee. Never pay for placement, an interview or a guaranteed job. A saved lead is not verified until its employer and recruitment channel are checked.");
         TextView foot=label("PRIVATE LOCAL MODE  ·  Your records stay on this phone.",10,true,MUTED);foot.setPadding(0,dp(16),0,0);body.addView(foot);
     }
+    private void refreshJobFeed() {
+        Constraints constraints = new Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .build();
+        OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(DailyJobRefreshWorker.class)
+                .setConstraints(constraints)
+                .build();
+        WorkManager.getInstance(this).enqueueUniqueWork(
+                "sailor-one-manual-job-refresh",
+                ExistingWorkPolicy.KEEP,
+                request);
+        toast("Saved job-feed refresh queued. It runs when network and secure backend access are available.");
+    }
+
+    private String dailyRefreshStatus() {
+        android.content.SharedPreferences prefs = getSharedPreferences("sailor_one_refresh", MODE_PRIVATE);
+        long last = prefs.getLong("job_feed_last_success", 0L);
+        String status = prefs.getString("job_feed_status", "scheduled_waiting_for_backend");
+        if (last == 0L) {
+            if ("backend_not_configured".equals(status)) {
+                return "Daily on-device refresh is scheduled, but the secure Sailor One backend URL is not configured. External employer-site discovery is not yet connected inside this app.";
+            }
+            return "Daily on-device refresh is scheduled. First successful sync is pending a signed-in account and secure backend connection. External employer-site discovery is still separate.";
+        }
+        java.text.SimpleDateFormat format = new java.text.SimpleDateFormat("dd MMM yyyy, hh:mm a", java.util.Locale.getDefault());
+        return "Last saved-feed sync: " + format.format(new java.util.Date(last))
+                + " · " + prefs.getInt("job_feed_count", 0)
+                + " backend leads available. This sync checks saved backend leads; it is not yet a crawler of external career sites.";
+    }
+
     private void pipelineChart(){
         card("LIVE PIPELINE CHART","Application stages calculated directly from the records saved on this phone.");
         String[] stages={"Applied","Assessment","Interview","Offer","Joining","Other"};
