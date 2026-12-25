@@ -13,6 +13,10 @@ android {
     namespace 'com.zeus.openchat'
     compileSdk 35
 
+    buildFeatures {
+        buildConfig true
+    }
+
     defaultConfig {
         applicationId 'com.zeus.openchat'
         minSdk 26
