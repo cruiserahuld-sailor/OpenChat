@@ -2,293 +2,123 @@ package com.zeus.openchat;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ContentValues;
+import android.content.Intent;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+import android.database.sqlite.SQLiteOpenHelper;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.net.Uri;
 import android.os.Bundle;
-import android.view.View;
-import android.view.ViewGroup;
-import android.view.inputmethod.InputMethodManager;
-import android.content.Context;
-import android.content.SharedPreferences;
 import android.text.InputType;
-import android.webkit.HttpAuthHandler;
-import android.webkit.WebChromeClient;
-import android.webkit.WebResourceRequest;
-import android.webkit.WebSettings;
-import android.webkit.WebView;
-import android.webkit.WebViewClient;
-import android.webkit.WebViewDatabase;
+import android.view.Gravity;
+import android.view.View;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
-import android.widget.ProgressBar;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 
 public final class MainActivity extends Activity {
-    private static final String PREFS = "sailor_one_private_settings";
-    private static final String KEY_SERVER = "server_url";
-
-    private LinearLayout root;
-    private LinearLayout connectPanel;
-    private WebView webView;
-    private ProgressBar progress;
-    private EditText serverInput;
-    private String trustedOrigin;
-    private String trustedHost;
-    private String authUser;
-    private String authPassword;
-
-    @Override
-    protected void onCreate(Bundle state) {
-        super.onCreate(state);
-        showConnectScreen();
+    private static final int BACKUP = 41;
+    private static final int BG=Color.rgb(10,16,30), PANEL=Color.rgb(23,33,54), FG=Color.rgb(242,246,255), MUTED=Color.rgb(169,183,207);
+    private LocalDb db;
+    private LinearLayout body;
+    private String backupJson;
+    private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
+    @Override public void onCreate(Bundle b){super.onCreate(b);db=new LocalDb(this);home();}
+    private TextView label(String s,int size,boolean bold,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;}
+    private Button btn(String s,Runnable r){Button b=new Button(this);b.setText(s);b.setOnClickListener(v->r.run());return b;}
+    private void screen(String sub){
+        ScrollView sv=new ScrollView(this);LinearLayout page=new LinearLayout(this);page.setOrientation(1);page.setPadding(dp(18),dp(22),dp(18),dp(28));page.setBackgroundColor(BG);sv.addView(page);
+        page.addView(label("SAILOR ONE",26,true,FG));TextView st=label(sub,13,false,MUTED);page.addView(st);
+        LinearLayout nav=new LinearLayout(this);nav.setGravity(Gravity.CENTER);
+        nav.addView(btn("HOME",this::home),new LinearLayout.LayoutParams(0,-2,1));
+        nav.addView(btn("TRACKER",this::records),new LinearLayout.LayoutParams(0,-2,1));
+        nav.addView(btn("SAFETY",this::safety),new LinearLayout.LayoutParams(0,-2,1));page.addView(nav);
+        View divider=new View(this);divider.setBackgroundColor(Color.rgb(52,68,96));page.addView(divider,new LinearLayout.LayoutParams(-1,dp(1)));
+        body=page;setContentView(sv);
     }
-
-    private void showConnectScreen() {
-        root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.rgb(12, 17, 32));
-        root.setPadding(dp(24), dp(36), dp(24), dp(24));
-
-        TextView title = new TextView(this);
-        title.setText("SAILOR ONE");
-        title.setTextColor(Color.WHITE);
-        title.setTextSize(30);
-        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        root.addView(title);
-
-        TextView subtitle = new TextView(this);
-        subtitle.setText("Your private command centre");
-        subtitle.setTextColor(Color.rgb(190, 199, 220));
-        subtitle.setTextSize(15);
-        LinearLayout.LayoutParams subParams = new LinearLayout.LayoutParams(-1, -2);
-        subParams.topMargin = dp(8);
-        root.addView(subtitle, subParams);
-
-        connectPanel = new LinearLayout(this);
-        connectPanel.setOrientation(LinearLayout.VERTICAL);
-        connectPanel.setPadding(dp(18), dp(22), dp(18), dp(18));
-        connectPanel.setBackgroundColor(Color.rgb(25, 34, 56));
-        LinearLayout.LayoutParams card = new LinearLayout.LayoutParams(-1, -2);
-        card.topMargin = dp(36);
-        root.addView(connectPanel, card);
-
-        TextView label = new TextView(this);
-        label.setText("Private server address");
-        label.setTextColor(Color.WHITE);
-        label.setTextSize(15);
-        connectPanel.addView(label);
-
-        serverInput = new EditText(this);
-        serverInput.setSingleLine(true);
-        serverInput.setHint("https://your-private-server.example");
-        serverInput.setTextColor(Color.WHITE);
-        serverInput.setHintTextColor(Color.rgb(155, 166, 190));
-        serverInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        String saved = getPreferences(MODE_PRIVATE).getString(KEY_SERVER, "");
-        serverInput.setText(saved);
-        LinearLayout.LayoutParams inputParams = new LinearLayout.LayoutParams(-1, -2);
-        inputParams.topMargin = dp(10);
-        connectPanel.addView(serverInput, inputParams);
-
-        Button connect = new Button(this);
-        connect.setText("CONNECT TO SAILOR ONE");
-        LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(-1, -2);
-        buttonParams.topMargin = dp(18);
-        connectPanel.addView(connect, buttonParams);
-        connect.setOnClickListener(v -> connect());
-
-        TextView privacy = new TextView(this);
-        privacy.setText("HTTPS only. Your server address is saved on this device. Dashboard credentials are encrypted with Android Keystore and stored on this device.");
-        privacy.setTextColor(Color.rgb(165, 178, 205));
-        privacy.setTextSize(12);
-        LinearLayout.LayoutParams privacyParams = new LinearLayout.LayoutParams(-1, -2);
-        privacyParams.topMargin = dp(20);
-        root.addView(privacy, privacyParams);
-
-        setContentView(root);
+    private void card(String title,String detail){LinearLayout c=new LinearLayout(this);c.setOrientation(1);c.setPadding(dp(15),dp(13),dp(15),dp(13));c.setBackgroundColor(PANEL);c.addView(label(title,17,true,FG));TextView d=label(detail,13,false,MUTED);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(6);c.addView(d,p);p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(12);body.addView(c,p);}
+    private void home(){
+        screen("Private cruise-career workspace · stored on this phone");
+        card("Your tracker",db.count()+" saved opportunities\n"+db.active()+" not marked hired\nNo server, account, API key or subscription required.");
+        body.addView(btn("+ ADD CRUISE OPPORTUNITY",this::add));
+        card("Offline features","• Save cruise hotel and onboard retail vacancies\n• Track applications and follow-ups\n• Keep recruitment-safety guidance close\n• Export a JSON backup whenever you choose");
+        card("Important","A saved vacancy is not automatically verified. Check official employer portals and current Indian RPSL / DGS requirements before sharing documents or paying anyone. Never pay a recruiter for placement.");
+        body.addView(btn("EXPORT MY BACKUP",this::exportBackup));
+        body.addView(label("LOCAL MODE · Records stay in this app's private storage.",11,true,MUTED));
     }
-
-    private void connect() {
-        String raw = serverInput.getText().toString().trim();
-        Uri uri = Uri.parse(raw);
-        if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null
-                || (uri.getPort() != -1 && uri.getPort() != 443)
-                || uri.getUserInfo() != null || uri.getQuery() != null || uri.getFragment() != null) {
-            serverInput.setError("Enter a valid HTTPS server address on port 443");
-            return;
-        }
-
-        trustedOrigin = uri.getScheme().toLowerCase() + "://" + uri.getAuthority().toLowerCase();
-        trustedHost = uri.getHost();
-        String target = raw.endsWith("/") ? raw : raw + "/";
-        getPreferences(MODE_PRIVATE).edit().putString(KEY_SERVER, target).apply();
-        authUser = null;
-        authPassword = null;
-        try {
-            String[] savedCredentials = CredentialStore.load(this, trustedOrigin);
-            if (savedCredentials != null) {
-                authUser = savedCredentials[0];
-                authPassword = savedCredentials[1];
-            }
-        } catch (Exception error) {
-            Toast.makeText(this, "Saved login could not be unlocked. Please sign in again.", Toast.LENGTH_LONG).show();
-        }
-        showWebApp(target);
+    private EditText input(String hint,int type){EditText e=new EditText(this);e.setHint(hint);e.setTextColor(FG);e.setHintTextColor(MUTED);e.setInputType(type);return e;}
+    private void add(){
+        LinearLayout f=new LinearLayout(this);f.setOrientation(1);f.setPadding(dp(16),dp(4),dp(16),dp(4));
+        EditText company=input("Company / cruise line",InputType.TYPE_CLASS_TEXT);
+        EditText role=input("Role (e.g. Guest Services Associate)",InputType.TYPE_CLASS_TEXT);
+        EditText dept=input("Department (Hotel / Guest Services / Retail)",InputType.TYPE_CLASS_TEXT);
+        EditText line=input("Cruise line / retail brand",InputType.TYPE_CLASS_TEXT);
+        EditText location=input("Ship / location",InputType.TYPE_CLASS_TEXT);
+        EditText source=input("Official vacancy source URL",InputType.TYPE_TEXT_VARIATION_URI);
+        EditText apply=input("Application URL",InputType.TYPE_TEXT_VARIATION_URI);
+        EditText notes=input("Notes / follow-up date",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        EditText[] es={company,role,dept,line,location,source,apply,notes};for(EditText e:es)f.addView(e);
+        ScrollView sc=new ScrollView(this);sc.addView(f);
+        new AlertDialog.Builder(this).setTitle("Save opportunity").setView(sc).setNegativeButton("CANCEL",null).setPositiveButton("SAVE", (d,w)->{
+            if(company.getText().toString().trim().isEmpty()||role.getText().toString().trim().isEmpty()){toast("Company and role are required.");return;}
+            db.insert(company.getText().toString(),role.getText().toString(),dept.getText().toString(),line.getText().toString(),location.getText().toString(),source.getText().toString(),apply.getText().toString(),notes.getText().toString());
+            toast("Saved on this phone.");records();
+        }).show();
     }
-
-    private void showWebApp(String url) {
-        root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.WHITE);
-
-        LinearLayout toolbar = new LinearLayout(this);
-        toolbar.setOrientation(LinearLayout.HORIZONTAL);
-        toolbar.setPadding(dp(12), dp(6), dp(12), dp(6));
-        toolbar.setBackgroundColor(Color.rgb(12, 17, 32));
-        TextView brand = new TextView(this);
-        brand.setText("SAILOR ONE");
-        brand.setTextColor(Color.WHITE);
-        brand.setTextSize(17);
-        brand.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        toolbar.addView(brand, new LinearLayout.LayoutParams(0, dp(44), 1));
-        Button reconnect = new Button(this);
-        reconnect.setText("SERVER");
-        toolbar.addView(reconnect);
-        reconnect.setOnClickListener(v -> showConnectScreen());
-        root.addView(toolbar);
-
-        progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        progress.setMax(100);
-        root.addView(progress, new LinearLayout.LayoutParams(-1, dp(3)));
-
-        webView = new WebView(this);
-        WebSettings settings = webView.getSettings();
-        settings.setJavaScriptEnabled(true);
-        settings.setSafeBrowsingEnabled(true);
-        settings.setDomStorageEnabled(true);
-        settings.setDatabaseEnabled(true);
-        settings.setAllowFileAccess(false);
-        settings.setAllowContentAccess(false);
-        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        settings.setJavaScriptCanOpenWindowsAutomatically(false);
-        settings.setSupportMultipleWindows(false);
-        webView.setWebChromeClient(new WebChromeClient() {
-            @Override
-            public void onProgressChanged(WebView view, int newProgress) {
-                progress.setProgress(newProgress);
-                progress.setVisibility(newProgress >= 100 ? View.GONE : View.VISIBLE);
-            }
-        });
-        webView.setWebViewClient(new WebViewClient() {
-            @Override
-            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                Uri target = request.getUrl();
-                String origin = target.getScheme() + "://" + target.getAuthority();
-                if (trustedOrigin.equalsIgnoreCase(origin)) return false;
-                Toast.makeText(MainActivity.this, "Blocked navigation outside your private server.", Toast.LENGTH_LONG).show();
-                return true;
-            }
-
-            @Override
-            public void onReceivedHttpAuthRequest(WebView view, HttpAuthHandler handler,
-                                                  String host, String realm) {
-                if (trustedHost == null || !trustedHost.equalsIgnoreCase(host)) {
-                    handler.cancel();
-                    return;
-                }
-                if (authUser != null && authPassword != null) {
-                    handler.proceed(authUser, authPassword);
-                    return;
-                }
-                showLoginDialog(handler);
-            }
-
-            @Override
-            public void onReceivedError(WebView view, android.webkit.WebResourceRequest request,
-                                        android.webkit.WebResourceError error) {
-                if (request.isForMainFrame()) {
-                    Toast.makeText(MainActivity.this,
-                            "Could not load Sailor One. Check the server address and connection.",
-                            Toast.LENGTH_LONG).show();
-                }
-            }
-        });
-        root.addView(webView, new LinearLayout.LayoutParams(-1, 0, 1));
-        setContentView(root);
-        webView.loadUrl(url);
+    private void records(){
+        screen("Saved vacancies and application progress");body.addView(btn("+ ADD OPPORTUNITY",this::add));
+        Cursor c=db.all();if(c.getCount()==0)card("No opportunities yet","Add your first cruise hotel-department or onboard retail vacancy.");
+        while(c.moveToNext()){
+            long id=c.getLong(c.getColumnIndexOrThrow("id"));
+            String company=c.getString(c.getColumnIndexOrThrow("company")),role=c.getString(c.getColumnIndexOrThrow("role"));
+            String status=c.getString(c.getColumnIndexOrThrow("status")),dept=c.getString(c.getColumnIndexOrThrow("department"));
+            String line=c.getString(c.getColumnIndexOrThrow("cruise_line")),loc=c.getString(c.getColumnIndexOrThrow("location"));
+            String notes=c.getString(c.getColumnIndexOrThrow("notes")),src=c.getString(c.getColumnIndexOrThrow("source_url")),apply=c.getString(c.getColumnIndexOrThrow("apply_url"));
+            String detail=status+(dept.isEmpty()?"":" · "+dept)+(line.isEmpty()?"":"\n"+line)+(loc.isEmpty()?"":" · "+loc)+(notes.isEmpty()?"":"\nNotes: "+notes)+(src.isEmpty()?"":"\nSource: "+src)+(apply.isEmpty()?"":"\nApply: "+apply);
+            LinearLayout cbox=new LinearLayout(this);cbox.setOrientation(1);cbox.setPadding(dp(14),dp(12),dp(14),dp(12));cbox.setBackgroundColor(PANEL);
+            cbox.addView(label(company,17,true,FG));cbox.addView(label(role,14,true,Color.rgb(210,224,255)));cbox.addView(label(detail,12,false,MUTED));
+            LinearLayout actions=new LinearLayout(this);actions.addView(btn("STATUS",()->status(id)),new LinearLayout.LayoutParams(0,-2,1));actions.addView(btn("DELETE",()->delete(id)),new LinearLayout.LayoutParams(0,-2,1));cbox.addView(actions);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(10);body.addView(cbox,p);
+        }c.close();
     }
-
-    private void showLoginDialog(HttpAuthHandler handler) {
-        LinearLayout fields = new LinearLayout(this);
-        fields.setOrientation(LinearLayout.VERTICAL);
-        fields.setPadding(dp(20), dp(8), dp(20), 0);
-        EditText username = new EditText(this);
-        username.setSingleLine(true);
-        username.setHint("Dashboard username");
-        fields.addView(username);
-        EditText password = new EditText(this);
-        password.setSingleLine(true);
-        password.setHint("Dashboard password");
-        password.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        fields.addView(password);
-
-        new AlertDialog.Builder(this)
-                .setTitle("Private Sailor One login")
-                .setMessage("Enter the dashboard credentials configured on your server.")
-                .setView(fields)
-                .setCancelable(false)
-                .setPositiveButton("SIGN IN", (dialog, which) -> {
-                    String user = username.getText().toString();
-                    String pass = password.getText().toString();
-                    if (user.isEmpty() || pass.isEmpty()) {
-                        handler.cancel();
-                        Toast.makeText(this, "Both fields are required.", Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    try {
-                        CredentialStore.save(MainActivity.this, trustedOrigin, user, pass);
-                        authUser = user;
-                        authPassword = pass;
-                        handler.proceed(user, pass);
-                    } catch (Exception error) {
-                        handler.cancel();
-                        Toast.makeText(MainActivity.this, "Could not securely save login on this device.", Toast.LENGTH_LONG).show();
-                    }
-                })
-                .setNegativeButton("CANCEL", (dialog, which) -> handler.cancel())
-                .show();
+    private void status(long id){String[] a={"Interested","Researching","Applied","Assessment","Interview","Offer","Rejected","Withdrawn","Hired"};new AlertDialog.Builder(this).setTitle("Application status").setItems(a,(d,n)->{db.status(id,a[n]);records();}).show();}
+    private void delete(long id){new AlertDialog.Builder(this).setTitle("Delete record?").setMessage("This removes it from this phone.").setNegativeButton("CANCEL",null).setPositiveButton("DELETE",(d,w)->{db.remove(id);records();}).show();}
+    private void safety(){
+        screen("Recruitment checks · review before sharing documents");
+        card("Zero-fee rule","Do not pay a recruiter, agent or intermediary for placement, registration, interview, processing or a guaranteed job.");
+        card("Verify the employer","Start at the cruise line's official careers website. Confirm application links and named recruitment partners. Be cautious of WhatsApp-only offers and personal email accounts.");
+        card("Verify Indian recruitment","Check an Indian RPSL agency's current licence status on the official Directorate General of Shipping website. Match the agency name and licence details exactly.");
+        card("Verify the written offer","Ask for cruise line, vessel, department, role, contract duration, pay currency, deductions, joining port, visa responsibility, medical and training payer, and written zero-fee confirmation.");
+        card("Protect your documents","Never share OTPs, bank details or original certificates with an unverified contact. Share sensitive documents only through a verified official process.");
+        card("CDC, medical, STCW and visa","Confirm current requirements and who pays each cost with the relevant authority and employer. Rules and fees can change.");
+        CheckBox ack=new CheckBox(this);ack.setText("I understand saved leads are not automatically verified.");ack.setTextColor(FG);ack.setChecked(getPreferences(0).getBoolean("safety_ack",false));ack.setOnCheckedChangeListener((b,v)->getPreferences(0).edit().putBoolean("safety_ack",v).apply());body.addView(ack);
+        card("Official reference","Directorate General of Shipping, India: https://www.dgshipping.gov.in/");
     }
-
-    @Override
-    public void onBackPressed() {
-        if (webView != null && webView.canGoBack()) {
-            webView.goBack();
-        } else if (webView != null) {
-            webView.stopLoading();
-            webView.destroy();
-            webView = null;
-            showConnectScreen();
-        } else {
-            super.onBackPressed();
-        }
+    private void exportBackup(){
+        try{JSONArray arr=new JSONArray();Cursor c=db.all();while(c.moveToNext()){JSONObject o=new JSONObject();String[] cols={"id","company","role","department","cruise_line","location","source_url","apply_url","status","notes","created_at"};for(String k:cols)o.put(k,c.getString(c.getColumnIndexOrThrow(k)));arr.put(o);}c.close();JSONObject root=new JSONObject();root.put("app","Sailor One");root.put("format_version",1);root.put("opportunities",arr);backupJson=root.toString(2);
+            Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("application/json");i.putExtra(Intent.EXTRA_TITLE,"sailor-one-backup.json");startActivityForResult(i,BACKUP);
+        }catch(Exception e){toast("Could not prepare backup.");}
     }
-
-    @Override
-    protected void onDestroy() {
-        if (webView != null) {
-            webView.stopLoading();
-            webView.destroy();
-            webView = null;
-        }
-        authPassword = null;
-        WebViewDatabase.getInstance(this).clearHttpAuthUsernamePassword();
-        super.onDestroy();
-    }
-
-    private int dp(int value) {
-        return Math.round(value * getResources().getDisplayMetrics().density);
+    @Override protected void onActivityResult(int req,int res,Intent data){super.onActivityResult(req,res,data);if(req==BACKUP&&res==RESULT_OK&&data!=null&&backupJson!=null){try(OutputStream o=getContentResolver().openOutputStream(data.getData())){o.write(backupJson.getBytes(StandardCharsets.UTF_8));toast("Backup exported.");}catch(Exception e){toast("Backup export failed.");}}backupJson=null;}
+    private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
+    private static final class LocalDb extends SQLiteOpenHelper{
+        LocalDb(Activity a){super(a,"sailor_one_local.db",null,1);}
+        public void onCreate(SQLiteDatabase d){d.execSQL("CREATE TABLE opportunities(id INTEGER PRIMARY KEY AUTOINCREMENT,company TEXT NOT NULL,role TEXT NOT NULL,department TEXT,cruise_line TEXT,location TEXT,source_url TEXT,apply_url TEXT,status TEXT NOT NULL DEFAULT 'Interested',notes TEXT,created_at INTEGER NOT NULL)");}
+        public void onUpgrade(SQLiteDatabase d,int o,int n){}
+        void insert(String co,String ro,String de,String li,String lo,String so,String ap,String no){ContentValues v=new ContentValues();v.put("company",co.trim());v.put("role",ro.trim());v.put("department",de.trim());v.put("cruise_line",li.trim());v.put("location",lo.trim());v.put("source_url",so.trim());v.put("apply_url",ap.trim());v.put("status","Interested");v.put("notes",no.trim());v.put("created_at",System.currentTimeMillis());getWritableDatabase().insertOrThrow("opportunities",null,v);}
+        Cursor all(){return getReadableDatabase().rawQuery("SELECT * FROM opportunities ORDER BY created_at DESC",null);}
+        int count(){Cursor c=getReadableDatabase().rawQuery("SELECT COUNT(*) FROM opportunities",null);c.moveToFirst();int n=c.getInt(0);c.close();return n;}
+        int active(){Cursor c=getReadableDatabase().rawQuery("SELECT COUNT(*) FROM opportunities WHERE status!='Hired'",null);c.moveToFirst();int n=c.getInt(0);c.close();return n;}
+        void status(long id,String s){ContentValues v=new ContentValues();v.put("status",s);getWritableDatabase().update("opportunities",v,"id=?",new String[]{String.valueOf(id)});}
+        void remove(long id){getWritableDatabase().delete("opportunities","id=?",new String[]{String.valueOf(id)});}
     }
 }
