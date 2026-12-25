@@ -11,17 +11,17 @@
   "tasks": [
     {
       "id": "SO-001",
-      "title": "Verify current branch, PR and CI state",
+      "title": "Validate task queue, dependency graph and zero-cost guardrails",
       "priority": 1,
       "status": "in_progress",
       "depends_on": [],
       "acceptance": [
-        "Head SHA and PR state verified",
-        "Latest required checks identified",
-        "No stale build presented as current"
+        "Queue schema and task records validate",
+        "All dependencies exist and the graph is acyclic",
+        "Zero-cost/no-merge/no-deploy policy remains enforced"
       ],
-      "next_action": "Inspect current branch and PR checks",
-      "runner": "verify_required_ci",
+      "next_action": "Run bounded queue-integrity verification",
+      "runner": "verify_queue_integrity",
       "execution_mode": "allowlisted_read_only"
     },
     {
@@ -143,9 +143,9 @@
   "execution": {
     "mode": "bounded_allowlist",
     "max_parallel_tasks": 1,
-    "retry_policy": "workflow-level bounded polling; no automatic rerun of failed builds",
+    "retry_policy": "one workflow attempt per trigger; no automatic rerun of failures",
     "allowed_runners": [
-      "verify_required_ci"
+      "verify_queue_integrity"
     ],
     "forbidden_actions": [
       "arbitrary_shell_from_task_data",
@@ -156,6 +156,6 @@
       "job_application_submit"
     ],
     "evidence_retention_days": 30,
-    "note": "Only SO-001 is executable by the current coordinator. User/device/console and integration tasks remain blocked or pending until their own reviewed runners and prerequisites exist."
+    "note": "Only queue-integrity verification is currently executable. Device, Firebase-console, Gmail, job-discovery and external-action tasks remain blocked or pending until separately implemented and tested."
   }
 }
