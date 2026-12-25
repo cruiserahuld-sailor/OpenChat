@@ -13,11 +13,11 @@ class SailorJobLead extends Model
         'company', 'role', 'department', 'cruise_line', 'location',
         'source_url', 'source_url_hash', 'apply_url', 'employment_type',
         'compensation', 'currency', 'status', 'requirements', 'notes',
-        'last_verified_at',
+        'last_verified_at', 'integrity_flags', 'source_payload',
     ];
 
     protected $casts = [
-        'requirements' => 'array',
+        'requirements' => 'array',\n        'integrity_flags' => 'array',
         'last_verified_at' => 'datetime',
     ];
 
