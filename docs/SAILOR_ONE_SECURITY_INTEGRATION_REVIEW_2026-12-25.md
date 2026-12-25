@@ -111,3 +111,19 @@ Next safe implementation step:
 4. Add an integration/browser test for initial cookie or session issuance, send, page reload and restoration before changing production widget behavior.
 
 This is a static code-path finding only; no live browser session or cross-origin cookie test has been run.
+
+
+### Superseding update — browser session transport and history persistence (25 Dec 2026, verified at PR head 100902a1e39c9ef181fe26d5b967d8f27c54de77)
+
+The earlier “browser history is not yet durable” static finding above described the pre-change implementation and is superseded by the current branch source:
+
+- `ChatbotController::getChatView()` creates a cryptographically random 32-byte session value (64 lowercase hexadecimal characters) when the chatbot-specific cookie is absent or malformed, queues it as `chatbot_{chatbot UUID}` for one year, and passes the value to the Blade view.
+- `chat.blade.php` injects that server-issued value as `sessionId` in `initializeChatWidget()`.
+- Static inspection of the current compiled `public/chat.js` confirms the widget creates a same-origin `/api` client and sets both `X-Bot-Token` and `X-OpenChat-Session` from the initialization options. Its message requests use `POST /chat/send`.
+- `MessageController::sendChat()` validates the session header format, retrieves up to 40 prior turns from `chat_histories` using the exact chatbot ID + session ID pair, does not use client-supplied history as authoritative context, and persists the user and bot turns after a successful LLM response.
+- `ChatbotController::sendMessage()` uses a valid MCP session header first and otherwise falls back to the chatbot-specific cookie; it also restores and persists history within the exact chatbot/session pair.
+- `ChatbotControllerConversationHistoryTest` now includes a browser API regression test proving header-scoped restore, rejection of forged client history as context, and persistence of the new turns. The MCP restore test separately proves chatbot/session isolation.
+
+What is verified: source-level wiring plus controller-level regression tests; the four PR workflow runs on this head all report success.
+
+What remains unverified: no live browser, embedded cross-origin iframe, deployed HTTPS, or physical-device test has exercised cookie issuance, page reload, header transport, and restored widget rendering end-to-end. The current test file also does not directly assert the HTTP response's cookie attributes or a browser reload. Therefore browser persistence is implemented and controller-tested, but its real-browser acceptance gate remains open. The earlier statement that the widget still uses a hard-coded API origin and has no session header is no longer current.
