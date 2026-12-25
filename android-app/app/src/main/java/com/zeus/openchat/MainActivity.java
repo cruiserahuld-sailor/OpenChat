@@ -190,7 +190,80 @@ public final class MainActivity extends Activity {
         card("Park West Gallery · Shipboard Sales","Recruiter replied · 24 Dec 2026. Applicants must use the employer's ATS. This reply is not proof that an application was submitted.");
         card("ROHI Global Services · Guest Relations","Interview recorded in your tracker for 10 May 2027 at 10:00 AM. An earlier-slot request was sent on 21 Dec 2026.");
         card("Air Borne Recruiting · Candidate registration","Registration acknowledgement found · 20 Dec 2026. This is a recruiter registration, not a confirmed employer application.");
-        card("Live sync status","The current Android build does not yet have Gmail OAuth permission. This snapshot makes the evidence visible inside Sailor One; automatic refresh requires a separate read-only Gmail connection and OAuth consent.");
+        card("Live sync status","Gmail OAuth is not connected in this Android build yet. The secure backend now supports duplicate-safe message evidence and owner-reviewed application updates. Until Google grants read-only Gmail access, this remains a snapshot.");
+        body.addView(btn("REFRESH MAIL EVIDENCE & REVIEW QUEUE",false,()->loadMailReview(body)),new LinearLayout.LayoutParams(-1,dp(50)));
+        loadMailReview(body);
+    }
+
+    private void loadMailReview(LinearLayout target) {
+        if (!new SailorApiClient().isConfigured()) {
+            if (body == target) card("Live mail connection","Secure backend URL is not configured. The dated Gmail snapshot above remains available; no live mailbox access is claimed.");
+            return;
+        }
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        if (user == null) {
+            if (body == target) card("Live mail connection","Sign in to the private Sailor One workspace to view synced evidence.");
+            return;
+        }
+        SailorApiClient api = new SailorApiClient();
+        api.getMailEvidence(user, new SailorApiClient.Callback() {
+            @Override public void onSuccess(JSONObject response) {
+                if (body != target) return;
+                JSONArray rows = response.optJSONArray("data");
+                if (rows == null || rows.length() == 0) {
+                    card("Synced mail evidence","No Gmail messages have been synced to this workspace yet. Gmail OAuth consent and the read-only sync worker are still required.");
+                    return;
+                }
+                card("SYNCED GMAIL EVIDENCE", rows.length() + " stored message records. Duplicate message IDs are ignored; email text is retained as evidence, not instructions.");
+                for (int i=0;i<rows.length();i++) {
+                    JSONObject item=rows.optJSONObject(i); if(item==null) continue;
+                    String subject=item.optString("subject","(No subject)");
+                    String detail=item.optString("sender","Unknown sender")+" · "+item.optString("received_at","Date unavailable")
+                            +"\n"+item.optString("classification","general")+"\n"+item.optString("snippet","");
+                    card(subject,detail);
+                }
+            }
+            @Override public void onError(String message) {
+                if (body == target) card("Mail evidence unavailable",message);
+            }
+        });
+        api.getMailProposals(user, new SailorApiClient.Callback() {
+            @Override public void onSuccess(JSONObject response) {
+                if (body != target) return;
+                JSONArray rows=response.optJSONArray("data");
+                if(rows==null || rows.length()==0) {
+                    card("APPLICATION UPDATE REVIEW","No pending email-based status changes. Nothing is changed automatically.");
+                    return;
+                }
+                card("PENDING APPLICATION UPDATES",rows.length()+" proposed changes need your review. Approval records the evidence in application history.");
+                for(int i=0;i<rows.length();i++) {
+                    JSONObject item=rows.optJSONObject(i); if(item==null) continue;
+                    String id=item.optString("id","");
+                    String title=item.optString("employer","Employer")+" · "+item.optString("role","Role");
+                    String detail="Current: "+item.optString("current_status","unknown")+"\nProposed: "+item.optString("proposed_status","unknown")
+                            +"\nEvidence: "+item.optString("subject","Email")+" · confidence "+item.optString("confidence","n/a");
+                    card(title,detail);
+                    if(!id.isEmpty()) body.addView(btn("APPROVE THIS STATUS UPDATE",false,()->approveMailProposal(user,id,target)),
+                            new LinearLayout.LayoutParams(-1,dp(46)));
+                }
+            }
+            @Override public void onError(String message) {
+                if (body == target) card("Review queue unavailable",message);
+            }
+        });
+    }
+
+    private void approveMailProposal(FirebaseUser user,String proposalId,LinearLayout target) {
+        new SailorApiClient().approveMailProposal(user,proposalId,new SailorApiClient.Callback() {
+            @Override public void onSuccess(JSONObject response) {
+                if(body!=target) return;
+                toast("Approved. Application history has been updated.");
+                loadMailReview(target);
+            }
+            @Override public void onError(String message) {
+                if(body==target) toast("Update was not applied: "+message);
+            }
+        });
     }
 
     private void stat(LinearLayout row,String value,String caption){LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(11),dp(12),dp(7),dp(12));box.setBackground(shape(PANEL,14));box.addView(label(value,23,true,GREEN));box.addView(label(caption,9,true,MUTED));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMargins(dp(3),0,dp(3),0);row.addView(box,p);}
