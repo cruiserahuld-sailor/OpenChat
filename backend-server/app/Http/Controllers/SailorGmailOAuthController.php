@@ -148,7 +148,8 @@ class SailorGmailOAuthController extends Controller
                 'connected' => true,
                 'mailbox' => $email,
                 'scope' => self::SCOPE,
-                'message' => 'Gmail connected with read-only access. Message sync is not enabled yet.',
+                'sync_enabled' => true,
+                'message' => 'Gmail connected with read-only access. Recent inbox sync is available through the authenticated mobile endpoint.',
             ], 200, ['Cache-Control' => 'no-store']);
         } catch (Throwable $error) {
             report($error);
