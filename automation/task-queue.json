@@ -15,16 +15,30 @@
       "priority": 1,
       "status": "in_progress",
       "depends_on": [],
-      "acceptance": ["Head SHA and PR state verified", "Latest required checks identified", "No stale build presented as current"],
-      "next_action": "Inspect current branch and PR checks"
+      "acceptance": [
+        "Head SHA and PR state verified",
+        "Latest required checks identified",
+        "No stale build presented as current"
+      ],
+      "next_action": "Inspect current branch and PR checks",
+      "runner": "verify_required_ci",
+      "execution_mode": "allowlisted_read_only"
     },
     {
       "id": "SO-002",
       "title": "Validate Android app on a physical phone",
       "priority": 1,
       "status": "blocked_user_device_test",
-      "depends_on": ["SO-001"],
-      "acceptance": ["Install APK", "Create/edit/delete opportunity", "Restart persistence", "Chat transcript survives close/reopen", "Export local backup"],
+      "depends_on": [
+        "SO-001"
+      ],
+      "acceptance": [
+        "Install APK",
+        "Create/edit/delete opportunity",
+        "Restart persistence",
+        "Chat transcript survives close/reopen",
+        "Export local backup"
+      ],
       "next_action": "Provide latest verified APK and phone test steps"
     },
     {
@@ -32,8 +46,15 @@
       "title": "Complete Firebase identity recovery and backup round trip",
       "priority": 1,
       "status": "blocked_console_and_device",
-      "depends_on": ["SO-002"],
-      "acceptance": ["Anonymous sign-in tested", "Recovery limitation resolved or clearly documented", "Firestore rules verified", "Backup and restore round trip passes"],
+      "depends_on": [
+        "SO-002"
+      ],
+      "acceptance": [
+        "Anonymous sign-in tested",
+        "Recovery limitation resolved or clearly documented",
+        "Firestore rules verified",
+        "Backup and restore round trip passes"
+      ],
       "next_action": "Review account linking/recovery design and Firebase setup requirements"
     },
     {
@@ -41,8 +62,14 @@
       "title": "Security and original OpenChat regression review",
       "priority": 1,
       "status": "pending",
-      "depends_on": ["SO-001"],
-      "acceptance": ["Review auth boundaries and secret exposure", "Document plaintext SQLite and App Check limitations", "Run original web workflow regression tests"],
+      "depends_on": [
+        "SO-001"
+      ],
+      "acceptance": [
+        "Review auth boundaries and secret exposure",
+        "Document plaintext SQLite and App Check limitations",
+        "Run original web workflow regression tests"
+      ],
       "next_action": "Inspect PR diff and security-sensitive code"
     },
     {
@@ -50,8 +77,16 @@
       "title": "Connect Android chat to backend provider router",
       "priority": 2,
       "status": "pending",
-      "depends_on": ["SO-003", "SO-004"],
-      "acceptance": ["UID-scoped backend access", "Provider secrets remain server-side", "Failover tested", "Memory survives provider changes"],
+      "depends_on": [
+        "SO-003",
+        "SO-004"
+      ],
+      "acceptance": [
+        "UID-scoped backend access",
+        "Provider secrets remain server-side",
+        "Failover tested",
+        "Memory survives provider changes"
+      ],
       "next_action": "Design UID-scoped API migration"
     },
     {
@@ -59,8 +94,16 @@
       "title": "Implement official-source shipboard job discovery",
       "priority": 2,
       "status": "pending",
-      "depends_on": ["SO-005"],
-      "acceptance": ["Official sources registry", "Evidence URL and checked timestamp", "Duplicate-safe upsert", "Run history and failure states", "Scheduled and manual scan"],
+      "depends_on": [
+        "SO-005"
+      ],
+      "acceptance": [
+        "Official sources registry",
+        "Evidence URL and checked timestamp",
+        "Duplicate-safe upsert",
+        "Run history and failure states",
+        "Scheduled and manual scan"
+      ],
       "next_action": "Build source registry and scan-run contract"
     },
     {
@@ -68,8 +111,15 @@
       "title": "Implement Gmail read-only recruitment inbox",
       "priority": 2,
       "status": "pending",
-      "depends_on": ["SO-004"],
-      "acceptance": ["Read-only OAuth scope", "Gmail message ID dedupe", "Employer/application matching", "Evidence-backed proposed updates"],
+      "depends_on": [
+        "SO-004"
+      ],
+      "acceptance": [
+        "Read-only OAuth scope",
+        "Gmail message ID dedupe",
+        "Employer/application matching",
+        "Evidence-backed proposed updates"
+      ],
       "next_action": "Map Gmail OAuth flow and minimum scopes"
     },
     {
@@ -77,9 +127,35 @@
       "title": "Implement approvals, daily command centre and notifications",
       "priority": 3,
       "status": "pending",
-      "depends_on": ["SO-006", "SO-007"],
-      "acceptance": ["Pending approvals visible", "Last/next run and logs visible", "Daily digest", "No auto-send or auto-submit"],
+      "depends_on": [
+        "SO-006",
+        "SO-007"
+      ],
+      "acceptance": [
+        "Pending approvals visible",
+        "Last/next run and logs visible",
+        "Daily digest",
+        "No auto-send or auto-submit"
+      ],
       "next_action": "Define approval and automation run schemas"
     }
-  ]
+  ],
+  "execution": {
+    "mode": "bounded_allowlist",
+    "max_parallel_tasks": 1,
+    "retry_policy": "workflow-level bounded polling; no automatic rerun of failed builds",
+    "allowed_runners": [
+      "verify_required_ci"
+    ],
+    "forbidden_actions": [
+      "arbitrary_shell_from_task_data",
+      "merge",
+      "production_deploy",
+      "paid_service_activation",
+      "external_email_send",
+      "job_application_submit"
+    ],
+    "evidence_retention_days": 30,
+    "note": "Only SO-001 is executable by the current coordinator. User/device/console and integration tasks remain blocked or pending until their own reviewed runners and prerequisites exist."
+  }
 }
