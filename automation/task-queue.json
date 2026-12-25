@@ -46,7 +46,12 @@
         "Chat transcript survives close/reopen",
         "Export local backup"
       ],
-      "next_action": "Provide latest verified APK and phone test steps"
+      "next_action": "Owner physical-device smoke test using docs/android-device-validation.md and the latest debug APK; preserve existing app data and report pass/fail IDs. No uninstall or storage clear if existing tracker data is present.",
+      "evidence": {
+        "test_plan": "docs/android-device-validation.md",
+        "test_plan_commit": "6b94cbbc52fe114718d0b42c0b54b1574d1f5c5a",
+        "status": "waiting_for_owner_device_validation"
+      }
     },
     {
       "id": "SO-003",
