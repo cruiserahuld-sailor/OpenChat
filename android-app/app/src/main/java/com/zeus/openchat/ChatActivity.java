@@ -1,6 +1,8 @@
 package com.zeus.openchat;
 
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.app.AlertDialog;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -20,6 +22,7 @@ import com.google.common.util.concurrent.Futures;
 import com.google.common.util.concurrent.ListenableFuture;
 import com.google.common.util.concurrent.MoreExecutors;
 import com.google.firebase.FirebaseApp;
+import com.google.firebase.appcheck.FirebaseAppCheck;
 import com.google.firebase.ai.FirebaseAI;
 import com.google.firebase.ai.GenerativeModel;
 import com.google.firebase.ai.java.GenerativeModelFutures;
@@ -54,7 +57,11 @@ public final class ChatActivity extends Activity {
         LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(16),dp(20),dp(16),dp(12));root.setBackgroundColor(BG);
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);
         top.addView(text("SAILOR ONE  /  AI ASSISTANT",18,FG,true),new LinearLayout.LayoutParams(0,-2,1));
-        Button info=button("INFO",()->new AlertDialog.Builder(this).setTitle("Private AI assistant").setMessage("This assistant sends the text you submit to Google Gemini through Firebase AI Logic. On the unpaid tier, Google may use prompts and responses to improve its products, and human reviewers may process them. Do not enter personal, sensitive, confidential or identity information. No passport, CDC, Aadhaar, PAN, bank, OTP or document details.").setPositiveButton("OK",null).show());
+        Button info=button("INFO",()->new AlertDialog.Builder(this)
+                .setTitle("Private AI assistant")
+                .setMessage("This assistant sends the text you submit to Google Gemini through Firebase AI Logic. On the unpaid tier, Google may use prompts and responses to improve its products, and human reviewers may process them. Do not enter personal, sensitive, confidential or identity information. No passport, CDC, Aadhaar, PAN, bank, OTP or document details.\\n\\nIf App Check blocks this debug build, copy its debug token here and register it only in your own Firebase Console.")
+                .setNeutralButton("COPY DEBUG TOKEN",(dialog,which)->copyDebugToken())
+                .setPositiveButton("OK",null).show());
         top.addView(info,new LinearLayout.LayoutParams(dp(78),dp(44)));root.addView(top);
         TextView intro=text("Your cruise-career co-pilot. Tell me what happened; we'll plan the next move.",13,MUTED,false);intro.setPadding(0,dp(8),0,dp(12));root.addView(intro);
         scroll=new ScrollView(this);messages=new LinearLayout(this);messages.setOrientation(1);scroll.addView(messages);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
@@ -129,7 +136,7 @@ public final class ChatActivity extends Activity {
             return "API KEY / PROJECT CONFIGURATION: Firebase rejected the project's API key. Check that the Android app is registered under the same Firebase project and that the key permits Firebase AI Logic. Do not paste keys into chat.";
         }
         if (detail.contains("app_check") || detail.contains("app check") || detail.contains("403") || detail.contains("permission_denied")) {
-            return "APP CHECK / PERMISSION: Google rejected the request before it reached Gemini. For this debug APK, register the current device's App Check debug secret: Android Logcat > DebugAppCheckProvider, then Firebase Console > Security > App Check > Apps > com.zeus.openchat > Manage debug tokens. Also verify AI Services > AI Logic is set to Gemini Developer API and both required APIs are enabled. Restart the app after registering the token. Do not disable App Check.";
+            return "APP CHECK / PERMISSION: Google rejected the request before it reached Gemini. Tap INFO > COPY DEBUG TOKEN, then register that token privately in Firebase Console > Security > App Check > Apps > com.zeus.openchat > Manage debug tokens. Also verify AI Services > AI Logic uses Gemini Developer API and the required APIs are enabled. Restart the app after registration. Never share the token and do not disable App Check.";
         }
         if (detail.contains("failed_precondition") || detail.contains("service_disabled") || detail.contains("not enabled") || detail.contains("generative language")) {
             return "FIREBASE AI LOGIC SETUP: The Gemini Developer API / Firebase AI Logic may not be enabled for this Firebase project. Enable the no-cost Gemini Developer API path in Firebase Console; do not enable billing.";
@@ -139,6 +146,38 @@ public final class ChatActivity extends Activity {
         }
         String kind = error == null ? "Unknown error" : error.getClass().getSimpleName();
         return "UNCLASSIFIED GEMINI ERROR (" + kind + "). Your message is back in the input box. This diagnostic omits keys and personal data; share this category if the issue continues.";
+    }
+
+    private void copyDebugToken(){
+        if(!BuildConfig.DEBUG){
+            Toast.makeText(this,"Debug-token copying is available only in the debug build.",Toast.LENGTH_LONG).show();
+            return;
+        }
+        try{
+            FirebaseAppCheck.getInstance().getAppCheckToken(false)
+                    .addOnSuccessListener(this,appCheckToken->{
+                        String token=appCheckToken==null?null:appCheckToken.getToken();
+                        if(token==null||token.trim().isEmpty()){
+                            Toast.makeText(this,"Firebase did not return an App Check debug token.",Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        ClipboardManager clipboard=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+                        if(clipboard==null){
+                            Toast.makeText(this,"Clipboard is unavailable. Check the debug token in Android Logcat.",Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        clipboard.setPrimaryClip(ClipData.newPlainText("Sailor One App Check debug token",token));
+                        new AlertDialog.Builder(this)
+                                .setTitle("Debug token copied")
+                                .setMessage("Open your own Firebase Console > Security > App Check > Apps > com.zeus.openchat > Manage debug tokens. Register the copied token there. Keep it private; do not paste it into a public chat, GitHub issue or source file. Then restart Sailor One.")
+                                .setPositiveButton("OK",null)
+                                .show();
+                    })
+                    .addOnFailureListener(this,error->
+                            Toast.makeText(this,"Could not retrieve the App Check token. Check Firebase configuration and Android Logcat.",Toast.LENGTH_LONG).show());
+        }catch(Exception error){
+            Toast.makeText(this,"App Check is not available in this installation.",Toast.LENGTH_LONG).show();
+        }
     }
 
     private void sendMessage(){
