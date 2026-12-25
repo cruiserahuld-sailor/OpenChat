@@ -1,10 +1,10 @@
-# Sailor One Firebase Authentication Boundary
+# Sailor One Firebase Authentication and Cloud Backup
 
 ## Purpose
 
 This is the first step toward secure Android-to-backend communication. The Android APK must never contain SAILOR_ONE_EXECUTION_TOKEN or any reusable server credential.
 
-## What is implemented
+## Implemented authentication boundary
 
 - AuthenticateFirebaseOwner validates Firebase ID-token structure and RS256 signatures using Google's Secure Token public certificates.
 - It checks the Firebase project audience and issuer, token subject, issued-at time, expiry, and authentication time.
@@ -13,19 +13,35 @@ This is the first step toward secure Android-to-backend communication. The Andro
 - Certificate retrieval uses HTTPS and caches successful certificate responses for 50 minutes. Failed certificate retrievals are not cached.
 - GET /api/sailor/v1/mobile/session is a minimal identity handshake. It returns no recruitment, memory, or private profile data.
 - Existing server-to-server/MCP routes remain protected by the private execution token.
+- Android has a user-triggered Connect Secure Account action. It uses Firebase Anonymous Authentication and obtains a short-lived ID token when the provider is enabled.
 
-## Required owner setup before mobile sign-in can work
+## Implemented opt-in cloud backup
+
+- The app can upload the local opportunity pipeline to users/{uid}/private/snapshot after a separate confirmation.
+- The app can retrieve that snapshot and restore it to the phone after showing the record count and requiring a second, destructive-action confirmation.
+- Restore validates the snapshot version and basic required fields, then replaces the local opportunity table in one SQLite transaction. If the transaction fails, SQLite rolls back.
+- The cloud payload includes employer, role, department, cruise line, location, source URL, application URL, stage, notes, local record ID and creation timestamp.
+- Chat transcripts are not included.
+- Upload is limited to 700 KiB to stay below Firestore's single-document size ceiling.
+- The app keeps local records unchanged when upload or download fails.
+- The current Firestore rules restrict /users/{uid}/... to the authenticated matching UID and deny all other paths.
+
+## Important account recovery limitation
+
+Anonymous Firebase accounts are tied to the app's local authentication state. Clearing app data or uninstalling the app may make that anonymous UID unrecoverable. Do not rely on this as the only backup. Export and keep a private local JSON backup. A durable sign-in/linking option is a future task and must be implemented before treating cloud backup as a reliable device-migration mechanism.
+
+## Owner setup
 
 1. In Firebase Console, open the sailor-one project.
-2. Open Authentication and enable the selected sign-in provider. Anonymous sign-in is the intended low-friction first option, but must be explicitly enabled by the owner.
-3. The Android app must then sign in and obtain a short-lived Firebase ID token. That client implementation is a separate next step.
-4. Obtain the resulting Firebase UID and set it as SAILOR_ONE_OWNER_FIREBASE_UID in the backend's private environment configuration.
-5. Keep FIREBASE_PROJECT_ID=sailor-one in that backend environment.
+2. In Authentication, enable Anonymous sign-in if you want to use the in-app Connect Secure Account action.
+3. Ensure Cloud Firestore is enabled on the existing no-cost Spark plan.
+4. Review and deploy firebase/firestore.rules. Never replace the user-UID ownership condition with public read/write access.
+5. In the app, open Safety, choose Connect Secure Account, and complete the in-app action.
+6. Use Back Up to My Private Cloud only after reviewing the data-sharing confirmation. Keep a separate local JSON export.
+7. Do not enable billing or upgrade plans to make this feature work.
 
-Do not put the owner UID, server execution token, or any backend secret into source code, a public issue, or the APK. The UID is an account identifier and should be configured only in the private backend environment.
+## Backend limitation
 
-## Deliberate limitation
+The mobile identity handshake is not yet connected to recruitment, memory, or AI endpoints. Those records currently use a single-owner primary key and must first be migrated to strict owner-UID scoping. Do not expose those endpoints to Android or replace their server-only middleware until that migration and its authorization tests are complete.
 
-The mobile identity handshake is not yet connected to the recruitment, memory, or AI endpoints. Those records currently use a single-owner primary key and must first be migrated to strict owner-UID scoping. Do not expose those endpoints to the Android app or replace their server-only middleware until that migration and its authorization tests are complete.
-
-No production deployment or Firebase Console setting change has been performed.
+The Laravel backend is not deployed. No production endpoint is configured. No Firebase Console setting or rules deployment has been performed by this code change.
