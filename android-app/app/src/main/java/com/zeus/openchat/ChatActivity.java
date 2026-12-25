@@ -22,7 +22,7 @@ import com.google.common.util.concurrent.MoreExecutors;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.ai.FirebaseAI;
 import com.google.firebase.ai.GenerativeModel;
-import com.google.firebase.ai.GenerativeModelFutures;
+import com.google.firebase.ai.java.GenerativeModelFutures;
 import com.google.firebase.ai.type.Content;
 import com.google.firebase.ai.type.GenerateContentResponse;
 import com.google.firebase.ai.type.GenerativeBackend;
@@ -41,6 +41,7 @@ public final class ChatActivity extends Activity {
     private EditText composer;
     private Button send;
     private GenerativeModelFutures model;
+    private boolean privacyAcknowledged = false;
 
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     private GradientDrawable shape(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
@@ -52,7 +53,7 @@ public final class ChatActivity extends Activity {
         LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(16),dp(20),dp(16),dp(12));root.setBackgroundColor(BG);
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);
         top.addView(text("SAILOR ONE  /  AI ASSISTANT",18,FG,true),new LinearLayout.LayoutParams(0,-2,1));
-        Button info=button("INFO",()->new AlertDialog.Builder(this).setTitle("Private AI assistant").setMessage("AI runs through Firebase AI Logic and Google's Gemini Developer API. No Gemini key is stored in this app. Use only non-sensitive job-search information in prompts.").setPositiveButton("OK",null).show());
+        Button info=button("INFO",()->new AlertDialog.Builder(this).setTitle("Private AI assistant").setMessage("This assistant sends the text you submit to Google Gemini through Firebase AI Logic. On the unpaid tier, Google may use prompts and responses to improve its products, and human reviewers may process them. Do not enter personal, sensitive, confidential or identity information. No passport, CDC, Aadhaar, PAN, bank, OTP or document details.").setPositiveButton("OK",null).show());
         top.addView(info,new LinearLayout.LayoutParams(dp(78),dp(44)));root.addView(top);
         TextView intro=text("Your cruise-career co-pilot. Tell me what happened; we'll plan the next move.",13,MUTED,false);intro.setPadding(0,dp(8),0,dp(12));root.addView(intro);
         scroll=new ScrollView(this);messages=new LinearLayout(this);messages.setOrientation(1);scroll.addView(messages);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
@@ -85,10 +86,9 @@ public final class ChatActivity extends Activity {
     }
 
     private String systemPrompt(){
-        return "You are Sailor One, a precise personal cruise-career assistant for one candidate in Mumbai, India. " +
-        "Mission: secure a genuine cruise-ship job and join as soon as possible. " +
-        "Priorities: Hotel Department Guest Services, Front Desk, Purser; onboard retail Harding+, Starboard, Effy, Park West. " +
-        "Earliest joining availability February 2027. Keep answers concise and action-oriented. " +
+        return "You are Sailor One, a precise cruise-career assistant. " +
+        "Help with Hotel Department Guest Services, Front Desk, Purser and onboard retail recruitment. " +
+        "Keep answers concise, practical and action-oriented. Do not assume or repeat the user's identity, location, employment history or document details. " +
         "Never invent vacancies, recruiter checks, application submissions, acknowledgements, salary or rules. " +
         "Prioritise official employer portals and ₹0 recruitment fees. Flag requests for placement money. " +
         "Track employer, role, status, dates, next action and evidence. Ask only for essential missing details. " +
@@ -99,12 +99,35 @@ public final class ChatActivity extends Activity {
         "Conversation so far:\n" + String.join("\n", transcript);
     }
 
+    private boolean containsSensitiveInfo(String value) {
+        String lower = value.toLowerCase(java.util.Locale.ROOT);
+        return lower.matches("(?s).*\\b(passport|aadhaar|aadhar|pan number|cdc number|otp|password|bank account|account number|debit card|credit card|upi id|ifsc)\\b.*")
+            || value.matches("(?s).*\\b[A-Z]{5}[0-9]{4}[A-Z]\\b.*")
+            || value.matches("(?s).*\\b[A-Z][0-9]{7}\\b.*")
+            || value.matches("(?s).*\\b[0-9]{10,12}\\b.*")
+            || value.matches("(?s).*\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b.*");
+    }
+
     private void sendMessage(){
         String message=composer.getText().toString().trim();if(message.isEmpty())return;
         if(model==null){Toast.makeText(this,"Firebase AI is not connected yet.",Toast.LENGTH_LONG).show();return;}
+        if(containsSensitiveInfo(message)){
+            new AlertDialog.Builder(this).setTitle("Sensitive information blocked")
+                .setMessage("This message appears to contain personal or identity information. It has NOT been sent. Remove names, numbers, contact details and document information, then try again.")
+                .setPositiveButton("OK",null).show();
+            return;
+        }
+        if(!privacyAcknowledged){
+            new AlertDialog.Builder(this).setTitle("Before using Gemini")
+                .setMessage("The unpaid Gemini service may use submitted prompts and responses to improve Google's products, and human reviewers may process them. Do not enter personal, sensitive, confidential or identity information. Continue only with generic job-search questions.")
+                .setNegativeButton("CANCEL",null)
+                .setPositiveButton("I UNDERSTAND",(dialog,which)->{privacyAcknowledged=true;sendMessage();})
+                .show();
+            return;
+        }
         composer.setText("");bubble("YOU",message,true);transcript.add("User: "+message);
         send.setEnabled(false);send.setText("…");
-        Content prompt=new Content.Builder().addText(systemPrompt()+"\n\nRespond to this message: "+message).build();
+        Content prompt=new Content.Builder().addText(systemPrompt()+"\\n\\nRespond to this message: "+message).build();
         ListenableFuture<GenerateContentResponse> future=model.generateContent(prompt);
         Futures.addCallback(future,new FutureCallback<GenerateContentResponse>(){
             @Override public void onSuccess(GenerateContentResponse response){
