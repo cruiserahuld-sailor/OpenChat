@@ -185,14 +185,14 @@ public final class MainActivity extends Activity {
         Cursor cursor=db.followUps();
         StringBuilder summary=new StringBuilder();
         int shown=0;
-        long now=System.currentTimeMillis();
+        long startOfToday=java.time.LocalDate.now(java.time.ZoneId.systemDefault()).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli();
         java.text.SimpleDateFormat format=new java.text.SimpleDateFormat("dd MMM yyyy",java.util.Locale.getDefault());
         while(cursor.moveToNext()&&shown<5){
             long due=cursor.getLong(cursor.getColumnIndexOrThrow("follow_up_at"));
             String company=cursor.getString(cursor.getColumnIndexOrThrow("company"));
             String role=cursor.getString(cursor.getColumnIndexOrThrow("role"));
             if(shown>0)summary.append("\n\n");
-            summary.append(due<now?"OVERDUE  ":"UPCOMING  ").append(format.format(new java.util.Date(due)))
+            summary.append(due<startOfToday?"OVERDUE  ":"UPCOMING  ").append(format.format(new java.util.Date(due)))
                     .append("\n").append(company).append(" · ").append(role);
             shown++;
         }
