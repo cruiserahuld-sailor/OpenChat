@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <uses-permission android:name="android.permission.INTERNET" />
     <application android:icon="@drawable/ic_sailor_one" android:allowBackup="false"
         android:usesCleartextTraffic="false" android:label="Sailor One"
         android:theme="@android:style/Theme.Material.Light.NoActionBar" android:supportsRtl="true">
-        <activity android:name=".MainActivity" android:configChanges="keyboard|keyboardHidden|orientation|screenSize"
+        <activity android:name=".ChatActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />\n        <activity android:name=".MainActivity" android:configChanges="keyboard|keyboardHidden|orientation|screenSize"
             android:exported="true" android:windowSoftInputMode="adjustResize">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity>
