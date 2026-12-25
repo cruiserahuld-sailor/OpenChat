@@ -57,7 +57,7 @@ jobs:
         run: php artisan migrate:fresh --force
 
       - name: Import known recruitment pipeline
-        run: php artisan db:seed --class='Database\\Seeders\\SailorRecruitmentPipelineSeeder' --force
+        run: php artisan db:seed --class='Database\Seeders\SailorRecruitmentPipelineSeeder' --force
 
       - name: Verify API routes register
         run: php artisan route:list --path=api/sailor/v1
