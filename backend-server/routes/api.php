@@ -22,6 +22,7 @@ Route::prefix('sailor/v1')->middleware(['sailor.execution', 'throttle:30,1'])->g
     Route::get('/memory', [SailorMemoryController::class, 'memories']);
     Route::post('/memory/upsert', [SailorMemoryController::class, 'upsertMemory']);
     Route::post('/memory/{id}/archive', [SailorMemoryController::class, 'archiveMemory']);
+    Route::get('/memory/{id}/history', [SailorMemoryController::class, 'memoryHistory']);
     Route::get('/applications', [SailorMemoryController::class, 'applications']);
     Route::post('/applications/upsert', [SailorMemoryController::class, 'upsertApplication']);
 
