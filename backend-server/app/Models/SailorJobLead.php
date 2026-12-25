@@ -17,7 +17,8 @@ class SailorJobLead extends Model
     ];
 
     protected $casts = [
-        'requirements' => 'array',\n        'integrity_flags' => 'array',
+        'requirements' => 'array',
+        'integrity_flags' => 'array',
         'last_verified_at' => 'datetime',
     ];
 
