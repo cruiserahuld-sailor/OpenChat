@@ -131,14 +131,39 @@ public final class MainActivity extends Activity {
     private String dailyRefreshStatus() {
         android.content.SharedPreferences prefs = getSharedPreferences("sailor_one_refresh", MODE_PRIVATE);
         long last = prefs.getLong("job_feed_last_success", 0L);
+        long attempted = prefs.getLong("job_feed_last_attempt", 0L);
         String status = prefs.getString("job_feed_status", "scheduled_waiting_for_backend");
-        if (last == 0L) {
-            if ("backend_not_configured".equals(status)) {
-                return "Daily on-device refresh is scheduled, but the secure Sailor One backend URL is not configured. External employer-site discovery is not yet connected inside this app.";
-            }
-            return "Daily on-device refresh is scheduled. First successful sync is pending a signed-in account and secure backend connection. External employer-site discovery is still separate.";
-        }
         java.text.SimpleDateFormat format = new java.text.SimpleDateFormat("dd MMM yyyy, hh:mm a", java.util.Locale.getDefault());
+        String attemptLine = attempted == 0L ? "No refresh attempt has been recorded yet."
+                : "Last attempt: " + format.format(new java.util.Date(attempted)) + ".";
+        String statusLine;
+        switch (status) {
+            case "backend_not_configured":
+                statusLine = "Secure backend URL is not configured.";
+                break;
+            case "firebase_not_configured":
+                statusLine = "Firebase is not configured in this installation.";
+                break;
+            case "firebase_unavailable":
+                statusLine = "Firebase authentication is temporarily unavailable.";
+                break;
+            case "firebase_sign_in_required":
+                statusLine = "Sign-in is required before the saved feed can sync.";
+                break;
+            case "sync_timeout":
+                statusLine = "The backend did not respond before the sync timeout.";
+                break;
+            case "success":
+                statusLine = "Last feed sync completed successfully.";
+                break;
+            default:
+                statusLine = "First successful sync is still pending configuration and authentication.";
+                break;
+        }
+        if (last == 0L) {
+            return "Daily on-device refresh is scheduled. " + statusLine + " " + attemptLine
+                    + " External employer-site discovery is a separate backend process and is not claimed as live.";
+        }
         String scanStatus = prefs.getString("job_scan_status", "not_reported");
         String scanSummary = prefs.getString("job_scan_summary", "");
         String scanFinished = prefs.getString("job_scan_finished_at", "");
@@ -148,7 +173,7 @@ public final class MainActivity extends Activity {
                     + " official sources · " + prefs.getInt("job_scan_new_jobs", 0) + " new jobs · " + scanFinished;
         return "Last saved-feed sync: " + format.format(new java.util.Date(last))
                 + " · " + prefs.getInt("job_feed_count", 0)
-                + " backend leads available. " + scanLine
+                + " backend leads available. " + attemptLine + " " + statusLine + " " + scanLine
                 + (scanSummary.isEmpty() ? "" : "\n" + scanSummary)
                 + "\nThe phone sync reads backend leads; the backend scanner is a separate scheduled process.";
     }
