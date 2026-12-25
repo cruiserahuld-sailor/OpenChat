@@ -110,6 +110,36 @@ public final class ChatActivity extends Activity {
             || value.matches("(?s).*\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b.*");
     }
 
+    private String diagnoseFailure(Throwable error) {
+        StringBuilder chain = new StringBuilder();
+        Throwable current = error;
+        int depth = 0;
+        while (current != null && depth++ < 8) {
+            if (chain.length() > 0) chain.append(" | ");
+            chain.append(current.getClass().getSimpleName()).append(": ")
+                .append(String.valueOf(current.getMessage()));
+            current = current.getCause();
+        }
+        String detail = chain.toString().toLowerCase(java.util.Locale.ROOT);
+        if (detail.contains("resource_exhausted") || detail.contains("quota") || detail.contains("429") || detail.contains("rate limit")) {
+            return "NO-COST QUOTA LIMIT: Gemini's current free-tier request limit may be exhausted. Wait for its reset; no billing or paid upgrade is needed. Your message is back in the input box.";
+        }
+        if (detail.contains("api_key_invalid") || detail.contains("api key not valid") || detail.contains("invalid api key") || detail.contains("401")) {
+            return "API KEY / PROJECT CONFIGURATION: Firebase rejected the project's API key. Check that the Android app is registered under the same Firebase project and that the key permits Firebase AI Logic. Do not paste keys into chat.";
+        }
+        if (detail.contains("app_check") || detail.contains("app check") || detail.contains("403") || detail.contains("permission_denied")) {
+            return "APP CHECK / PERMISSION: Google rejected this app's request. Check Firebase AI Logic access and whether this debug app's App Check token is registered in Firebase Console. Do not disable security enforcement as a workaround.";
+        }
+        if (detail.contains("failed_precondition") || detail.contains("service_disabled") || detail.contains("not enabled") || detail.contains("generative language")) {
+            return "FIREBASE AI LOGIC SETUP: The Gemini Developer API / Firebase AI Logic may not be enabled for this Firebase project. Enable the no-cost Gemini Developer API path in Firebase Console; do not enable billing.";
+        }
+        if (detail.contains("unknownhost") || detail.contains("socket") || detail.contains("timeout") || detail.contains("network") || detail.contains("unavailable")) {
+            return "NETWORK / SERVICE: The phone could not reach Gemini. Check mobile data or Wi-Fi and retry. Your message is back in the input box.";
+        }
+        String kind = error == null ? "Unknown error" : error.getClass().getSimpleName();
+        return "UNCLASSIFIED GEMINI ERROR (" + kind + "). Your message is back in the input box. This diagnostic omits keys and personal data; share this category if the issue continues.";
+    }
+
     private void sendMessage(){
         String message=composer.getText().toString().trim();if(message.isEmpty())return;
         if(model==null){Toast.makeText(this,"Firebase AI is not connected yet.",Toast.LENGTH_LONG).show();return;}
@@ -139,11 +169,14 @@ public final class ChatActivity extends Activity {
                 runOnUiThread(()->{bubble("SAILOR ONE",safeReply,false);send.setEnabled(true);send.setText("SEND");});
             }
             @Override public void onFailure(Throwable error){
-                String detail=String.valueOf(error).toLowerCase(java.util.Locale.ROOT);
-                final String notice=(detail.contains("quota")||detail.contains("resource_exhausted")||detail.contains("429")||detail.contains("rate"))
-                    ? "Gemini's no-cost usage limit is temporarily exhausted. Your saved applications are safe. Wait for the limit to reset and try again. Sailor One will not ask you to buy a plan or enable billing."
-                    : "Gemini is temporarily unavailable (network or service issue). Check your connection and try again later. Your saved applications remain on this phone. No paid upgrade is required to keep using your tracker.";
-                runOnUiThread(()->{bubble("AI TEMPORARILY UNAVAILABLE",notice,false);send.setEnabled(true);send.setText("SEND");});
+                final String notice=diagnoseFailure(error);
+                runOnUiThread(()->{
+                    bubble("GEMINI CONNECTION DIAGNOSTIC",notice,false);
+                    composer.setText(message);
+                    composer.setSelection(composer.getText().length());
+                    send.setEnabled(true);
+                    send.setText("RETRY");
+                });
             }
         },MoreExecutors.directExecutor());
     }
