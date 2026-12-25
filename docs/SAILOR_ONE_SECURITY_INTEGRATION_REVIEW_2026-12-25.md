@@ -20,7 +20,7 @@ Remediation committed on 25 Dec 2026:
 
 Remaining boundary:
 - This is intentionally a single-owner personal app. Firebase middleware checks the token subject against one configured `SAILOR_ONE_OWNER_FIREBASE_UID`, and workspace controllers use the fixed `primary` partition. Do not allow multiple Firebase UIDs or present this as a multi-user service without adding `owner_uid` scoping and cross-owner tests to every data table.
-- Route tests have been added but have not yet run in CI. Do not connect the Android client or mark the security gate passed until CI passes and the authenticated happy path is tested against the configured Firebase project.
+- Route tests passed in GitHub Actions on commit `0f11c14ad85032f712fb33894d7b225fa60aa02a`: 27 tests, 97 assertions. The test suite includes a valid RSA-signed test token for the allowlisted UID and rejects a different UID. This is a test-key happy path, not proof that the live Firebase project is configured. Do not mark the security gate passed until the configured Firebase project token flow and physical Android sign-in are verified.
 
 ### High — Android chat is not using the server-side provider router
 
@@ -87,4 +87,4 @@ Do not mark the mobile/backend integration complete until:
 
 ## Status
 
-Static review completed; Firebase-authenticated mobile route surface and unauthenticated-route tests committed. CI, authenticated happy-path, Android integration and dynamic testing remain open. No merge, deployment, paid service activation, external message or job application submission was performed.
+Static review completed; Firebase-authenticated mobile route surface committed; backend CI passed (27 tests, 97 assertions). Live Firebase configuration, physical-device sign-in, Android/backend integration, and full original OpenChat regression/dynamic security testing remain open. No merge, deployment, paid service activation, external message or job application submission was performed.
