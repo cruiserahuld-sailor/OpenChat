@@ -25,3 +25,10 @@ GitHub Actions builds a debug APK. Download the `sailor-one-android-debug-apk` a
 
 ### Verification limitations
 The joining target is a planning preference, not a guaranteed joining date. The app does not submit job applications, contact recruiters, verify vacancies online, or perform government-register checks. Online research is intentionally not part of the offline core.
+
+### Backup compatibility and data preservation
+
+- Local JSON export uses format version 2 and includes opportunity records plus recorded Pipeline stage transitions.
+- Local restore accepts format versions 1 and 2. Version 1 imports receive an honest baseline event because the older format did not contain transition history.
+- Restore adds missing opportunities only; it does not overwrite or delete existing local applications.
+- Firebase cloud snapshot currently uses its own version 1 merge format and does not preserve Pipeline transition history. Do not treat cloud backup as a complete substitute for the version 2 local export.
