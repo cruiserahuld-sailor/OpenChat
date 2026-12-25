@@ -40,7 +40,7 @@ return new class extends Migration
             $table->json('details')->nullable();
             $table->timestamp('occurred_at');
             $table->timestamps();
-            $table->foreign('application_id')->references('id')->on('sailor_recruitment_applications')->cascadeOnDelete();
+            $table->foreign('application_id')->references('id')->on('sailor_recruitment_applications')->restrictOnDelete();
             $table->index(['application_id', 'occurred_at']);
         });
     }

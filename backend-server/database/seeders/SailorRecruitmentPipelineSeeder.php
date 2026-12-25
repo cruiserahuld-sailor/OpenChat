@@ -40,27 +40,28 @@ class SailorRecruitmentPipelineSeeder extends Seeder
 
         foreach ($records as [$employer, $role, $department, $channel, $status, $basis, $notes, $nextAction]) {
             $identity = hash('sha256', mb_strtolower(trim($employer)) . '|' . mb_strtolower(trim($role)) . '|');
-            $existing = DB::table('sailor_recruitment_applications')->where('identity_hash', $identity)->first();
-            $id = $existing->id ?? (string) Str::uuid();
             $now = now();
-            DB::table('sailor_recruitment_applications')->updateOrInsert(
-                ['identity_hash' => $identity],
-                [
-                    'id' => $id,
-                    'employer' => $employer,
-                    'role' => $role,
-                    'department' => $department,
-                    'channel' => $channel,
-                    'status' => $status,
-                    'status_basis' => $basis,
-                    'ai_context_allowed' => true,
-                    'notes' => $notes,
-                    'next_action' => $nextAction,
-                    'updated_at' => $now,
-                    'created_at' => $existing->created_at ?? $now,
-                ]
-            );
-            if (!$existing) {
+            $id = (string) Str::uuid();
+
+            // Import is intentionally insert-only: re-running a seeder must never
+            // reset a user's status, evidence, notes, consent or next action.
+            $inserted = DB::table('sailor_recruitment_applications')->insertOrIgnore([
+                'id' => $id,
+                'employer' => $employer,
+                'role' => $role,
+                'department' => $department,
+                'channel' => $channel,
+                'status' => $status,
+                'status_basis' => $basis,
+                'ai_context_allowed' => false,
+                'notes' => $notes,
+                'next_action' => $nextAction,
+                'identity_hash' => $identity,
+                'updated_at' => $now,
+                'created_at' => $now,
+            ]);
+
+            if ($inserted === 1) {
                 DB::table('sailor_recruitment_events')->insert([
                     'id' => (string) Str::uuid(),
                     'application_id' => $id,
