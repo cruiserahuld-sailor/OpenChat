@@ -16,6 +16,8 @@ class SailorJobLead extends Model
         'last_verified_at', 'integrity_flags', 'source_payload',
     ];
 
+    protected $hidden = ['source_payload'];
+
     protected $casts = [
         'requirements' => 'array',
         'integrity_flags' => 'array',
