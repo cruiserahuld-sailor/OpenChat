@@ -21,6 +21,8 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.OutputStream;
@@ -133,6 +135,55 @@ public final class MainActivity extends Activity {
         card("CDC · STCW · medical · visa","Confirm current requirements and who pays each cost with the employer and relevant authority. Requirements and charges can change; this app does not perform government-register checks.");
         card("Official reference","Directorate General of Shipping, India\nhttps://www.dgshipping.gov.in/");
         card("Backup reminder","Export your JSON backup regularly. It may contain personal job-search notes and links, so keep the file private.");
+        gap(8);
+        body.addView(btn("CONNECT SECURE ACCOUNT",false,this::connectSecureAccount),new LinearLayout.LayoutParams(-1,dp(50)));
+        card("Secure account status","Optional Firebase sign-in is user-triggered. It creates or reuses an anonymous Firebase identity and does not upload your local job records.");
+    }
+    private void connectSecureAccount(){
+        if(com.google.firebase.FirebaseApp.getApps(this).isEmpty()){
+            toast("Firebase is not configured on this installation.");
+            return;
+        }
+        try{
+            FirebaseAuth auth=FirebaseAuth.getInstance();
+            FirebaseUser existing=auth.getCurrentUser();
+            if(existing!=null){
+                verifyAndShowOwnerId(existing);
+                return;
+            }
+            auth.signInAnonymously().addOnCompleteListener(this,task->{
+                if(task.isSuccessful()&&auth.getCurrentUser()!=null){
+                    verifyAndShowOwnerId(auth.getCurrentUser());
+                }else{
+                    new AlertDialog.Builder(this)
+                        .setTitle("Secure sign-in unavailable")
+                        .setMessage("Enable the Anonymous sign-in provider in Firebase Console for the sailor-one project, then try again. No job data was uploaded.")
+                        .setPositiveButton("OK",null).show();
+                }
+            });
+        }catch(Exception error){
+            toast("Secure sign-in could not start. No job data was uploaded.");
+        }
+    }
+    private void verifyAndShowOwnerId(FirebaseUser user){
+        user.getIdToken(true).addOnCompleteListener(this,task->{
+            if(!task.isSuccessful()||task.getResult()==null||task.getResult().getToken()==null){
+                toast("Firebase identity exists, but its ID token could not be refreshed.");
+                return;
+            }
+            String uid=user.getUid();
+            new AlertDialog.Builder(this)
+                .setTitle("Secure identity ready")
+                .setMessage("Your Firebase owner ID is ready. Copy it into the private backend setting SAILOR_ONE_OWNER_FIREBASE_UID when backend hosting is configured. Do not paste it into public chats or code.")
+                .setPositiveButton("COPY OWNER ID",(dialog,which)->{
+                    android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+                    if(clipboard!=null){
+                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Sailor One owner ID",uid));
+                        toast("Owner ID copied. Keep it private.");
+                    }
+                })
+                .setNegativeButton("CLOSE",null).show();
+        });
     }
     private void exportBackup(){
         try{JSONArray arr=new JSONArray();Cursor c=db.all();while(c.moveToNext()){JSONObject o=new JSONObject();String[] cols={"id","company","role","department","cruise_line","location","source_url","apply_url","status","notes","created_at"};for(String k:cols)o.put(k,c.getString(c.getColumnIndexOrThrow(k)));arr.put(o);}c.close();JSONObject root=new JSONObject();root.put("app","Sailor One");root.put("format_version",1);root.put("opportunities",arr);backupJson=root.toString(2);
