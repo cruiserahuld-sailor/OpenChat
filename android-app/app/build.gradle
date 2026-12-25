@@ -17,6 +17,19 @@ android {
         buildConfig true
     }
 
+    // Empty by default: the mobile API remains disabled until an HTTPS endpoint is deliberately configured.
+    def sailorApiBaseUrl = providers.gradleProperty('sailorApiBaseUrl').orElse('').get()
+    buildTypes {
+        debug {
+            buildConfigField 'String', 'SAILOR_API_BASE_URL', '\"' + sailorApiBaseUrl.replace('\\\\', '\\\\\\\\').replace('\\\"', '\\\\\\"') + '\"'
+            versionNameSuffix '-debug'
+        }
+        release {
+            buildConfigField 'String', 'SAILOR_API_BASE_URL', '\"' + sailorApiBaseUrl.replace('\\\\', '\\\\\\\\').replace('\\\"', '\\\\\\"') + '\"'
+            minifyEnabled false
+        }
+    }
+
     defaultConfig {
         applicationId 'com.zeus.openchat'
         minSdk 26
