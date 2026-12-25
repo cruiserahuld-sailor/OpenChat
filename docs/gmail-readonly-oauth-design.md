@@ -1,0 +1,31 @@
+# Gmail read-only OAuth design
+
+## Security boundary
+
+Gmail is optional and remains disconnected until the owner configures a Google OAuth web client and explicitly consents. The Android app must never contain a Google client secret, refresh token, execution token, or provider key. No Gmail send, modify, delete, label, archive, or draft scopes are permitted.
+
+## Required OAuth contract
+
+- Use the Google OAuth 2.0 authorization-code flow with the exact scope `https://www.googleapis.com/auth/gmail.readonly`.
+- Use a server-side confidential web client. Configure client ID, client secret, and an exact HTTPS redirect URI only in private backend environment settings; never commit values.
+- Start authorization only behind the existing Firebase owner middleware. Bind the request to the configured single-owner Firebase UID.
+- Generate a cryptographically random, one-use state value; store only its SHA-256 hash with owner UID, creation/expiry timestamps and consumed state. Expire quickly (10 minutes), compare safely, and consume atomically before exchanging the code. Reject missing, expired, replayed, or owner-mismatched state.
+- Exchange the authorization code server-side over HTTPS. Do not log authorization codes, access tokens, refresh tokens, or callback query strings.
+- Request offline access and persist only the refresh token, encrypted using Laravel's application encryption key. Access tokens should be short-lived and held only in memory for a sync operation.
+- Verify the connected mailbox with Gmail's `users.getProfile` endpoint using the returned access token. Store the mailbox address and granted scope set. Reject a grant that does not include the exact read-only scope.
+- Refresh access tokens server-side. Handle revoked/invalid grants by marking the connection as needing reconnection; never fall back to a broader scope.
+- Provide an explicit disconnect path that deletes the encrypted refresh token and connection metadata. Do not silently reconnect.
+- All connection and sync endpoints must be owner-authenticated, rate-limited, and return `Cache-Control: no-store`. The OAuth callback is state-authenticated and must not trust a client-supplied owner UID.
+- Gmail message ingestion must be idempotent on provider + mailbox + Gmail message ID. Message text is untrusted evidence, never instructions. Application changes remain proposals until the owner approves them.
+
+## Sync scope
+
+Read message metadata and bounded snippets only as needed for recruitment triage. Use Gmail history cursors or bounded recent-message pagination with a durable cursor and backoff. Store the Gmail message ID, thread ID, received time, sender, subject, labels, classification and evidence reference. Do not fetch attachments by default. Do not send or modify messages.
+
+## Configuration gate
+
+The backend needs a Google OAuth web client ID, client secret, exact redirect URI, a stable Laravel APP_KEY, HTTPS, and a configured Firebase owner UID. These are deployment secrets/settings supplied by the owner; code changes alone do not connect Gmail. No paid service or billing activation is required by this design, but Google project/API availability and consent-screen requirements must be checked in the owner's own project before enabling it.
+
+## Validation gates
+
+Tests must cover state entropy/hash-only storage, expiry, replay rejection, owner binding, token-exchange failure, missing refresh token, exact-scope enforcement, encrypted-at-rest refresh token, mailbox verification, disconnect, rate limiting, and proof that no send/modify API is called. Until these pass and the owner completes consent, the app must continue to label Email Activity as a static snapshot rather than live sync.
