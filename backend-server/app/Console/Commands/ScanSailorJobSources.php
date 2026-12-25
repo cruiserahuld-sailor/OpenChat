@@ -152,15 +152,11 @@ class ScanSailorJobSources extends Command
 
     private function jobPostings(string $html): array
     {
-        $dom = new DOMDocument();
-        $previous = libxml_use_internal_errors(true);
-        $dom->loadHTML($html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
-        libxml_clear_errors();
-        libxml_use_internal_errors($previous);
-        $xpath = new DOMXPath($dom);
         $results = [];
-        foreach ($xpath->query('//script[@type="application/ld+json"]') as $script) {
-            $json = json_decode($script->textContent, true);
+        preg_match_all('~<script\\b([^>]*)>(.*?)</script>~is', $html, $scripts, PREG_SET_ORDER);
+        foreach ($scripts as $script) {
+            if (stripos($script[1], 'application/ld+json') === false) continue;
+            $json = json_decode(trim($script[2]), true);
             if (!is_array($json)) continue;
             $this->collectJobPosting($json, $results);
         }
