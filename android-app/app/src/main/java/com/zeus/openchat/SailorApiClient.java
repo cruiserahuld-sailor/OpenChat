@@ -89,6 +89,23 @@ final class SailorApiClient {
         request(user, "GET", "/sailor/v1/mobile/mail/evidence", null, callback);
     }
 
+    void getGmailOAuthStart(FirebaseUser user, Callback callback) {
+        request(user, "GET", "/sailor/v1/mobile/mail/oauth/start", null, callback);
+    }
+
+    void getGmailOAuthStatus(FirebaseUser user, Callback callback) {
+        request(user, "GET", "/sailor/v1/mobile/mail/oauth/status", null, callback);
+    }
+
+    void syncGmail(FirebaseUser user, Callback callback) {
+        request(user, "POST", "/sailor/v1/mobile/mail/oauth/sync", new JSONObject(), callback);
+    }
+
+    void disconnectGmail(FirebaseUser user, Callback callback) {
+        request(user, "DELETE", "/sailor/v1/mobile/mail/oauth", null, callback);
+    }
+
+
     void getMailProposals(FirebaseUser user, Callback callback) {
         request(user, "GET", "/sailor/v1/mobile/mail/proposals?review_status=pending_review", null, callback);
     }
