@@ -66,7 +66,8 @@ public final class MainActivity extends Activity {
         LinearLayout nav=new LinearLayout(this);nav.setGravity(Gravity.CENTER);nav.setPadding(0,dp(3),0,dp(12));
         nav.addView(navBtn("CHAT",this::chat),new LinearLayout.LayoutParams(0,dp(46),1));
         nav.addView(navBtn("HOME",this::home),new LinearLayout.LayoutParams(0,dp(46),1));
-        nav.addView(navBtn("MY PIPELINE",this::records),new LinearLayout.LayoutParams(0,dp(46),1));
+        nav.addView(navBtn("PIPELINE",this::records),new LinearLayout.LayoutParams(0,dp(46),1));
+        nav.addView(navBtn("EMAIL",this::emailActivity),new LinearLayout.LayoutParams(0,dp(46),1));
         nav.addView(navBtn("SAFETY",this::safety),new LinearLayout.LayoutParams(0,dp(46),1));page.addView(nav);
         View line=new View(this);line.setBackgroundColor(Color.rgb(36,82,63));page.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
         body=page;setContentView(sv);
@@ -87,6 +88,7 @@ public final class MainActivity extends Activity {
         LinearLayout stats=new LinearLayout(this);stats.setOrientation(0);
         stat(stats,""+db.count(),"SAVED LEADS");stat(stats,""+db.countStatus("Applied"),"APPLIED");stat(stats,""+db.countStatus("Interview"),"INTERVIEWS");
         p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(10);body.addView(stats,p);
+        pipelineChart();
         card("APPLICATIONS ALREADY IN YOUR TRACKER",db.countStatus("Applied")+" submitted applications, "+db.countStatus("Assessment")+" in assessment, and "+db.countStatus("Interview")+" interview-stage records. Open My Pipeline to see each employer and role. These are historical records, not live vacancy claims.");
         card("Your target roles","HOTEL DEPARTMENT  ·  Guest Services · Front Desk · Reception · Purser\n\nONBOARD RETAIL  ·  Retail Sales · Effy · Harding+ · Starboard · Park West");
         card("Next best move",db.count()==0?"Save your first genuine vacancy from an official cruise-line or retail employer portal. Add the source and application link so you can act quickly.":"Open My Pipeline, check the next follow-up, and move every live application to its correct stage.");
@@ -95,6 +97,46 @@ public final class MainActivity extends Activity {
         card("Recruitment rule","₹0 recruitment fee. Never pay for placement, an interview or a guaranteed job. A saved lead is not verified until its employer and recruitment channel are checked.");
         TextView foot=label("PRIVATE LOCAL MODE  ·  Your records stay on this phone.",10,true,MUTED);foot.setPadding(0,dp(16),0,0);body.addView(foot);
     }
+    private void pipelineChart(){
+        card("LIVE PIPELINE CHART","Application stages calculated directly from the records saved on this phone.");
+        String[] stages={"Applied","Assessment","Interview","Offer","Joining","Other"};
+        int applied=db.countStatus("Applied"),assessment=db.countStatus("Assessment"),interview=db.countStatus("Interview");
+        int offer=db.countStatus("Offer"),joining=db.countStatus("Joining");
+        int other=Math.max(0,db.count()-applied-assessment-interview-offer-joining);
+        int[] values={applied,assessment,interview,offer,joining,other};
+        int max=Math.max(1,db.count());
+        for(int i=0;i<stages.length;i++){
+            LinearLayout row=new LinearLayout(this);row.setOrientation(1);row.setPadding(dp(10),dp(7),dp(10),dp(7));
+            LinearLayout heading=new LinearLayout(this);heading.setGravity(Gravity.CENTER_VERTICAL);
+            heading.addView(label(stages[i],12,true,FG),new LinearLayout.LayoutParams(0,-2,1));
+            heading.addView(label(String.valueOf(values[i]),12,true,MINT));row.addView(heading);
+            android.widget.ProgressBar bar=new android.widget.ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+            bar.setMax(max);bar.setProgress(values[i]);bar.setProgressTintList(android.content.res.ColorStateList.valueOf(GREEN));
+            bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(37,65,53)));
+            LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,dp(7));bp.topMargin=dp(5);row.addView(bar,bp);
+            body.addView(row,new LinearLayout.LayoutParams(-1,-2));
+        }
+    }
+    private void emailActivity(){
+        screen("Recruitment activity found in your connected Gmail mailbox");
+        card("GMAIL SNAPSHOT · 25 DECEMBER 2026","Read-only snapshot from the connected Gmail mailbox. Recruitment messages are summarised below. OTPs, passwords, login links and other security messages are deliberately excluded. This is an imported snapshot, not live Gmail synchronisation yet.");
+        card("Royal Caribbean · Guest Services","Application receipt email found · 23 Dec 2026. Status: Applied / acknowledgement received.");
+        card("Royal Caribbean · Shore Excursions","Application receipt email found · 24 Dec 2026. Status: Applied / acknowledgement received.");
+        card("MSC Cruises · Guest Service Agent","Application receipt email found · 20 Dec 2026. Status: Applied / acknowledgement received.");
+        card("MSC Cruises · Bike Leader","Application receipt email found · 24 Dec 2026. Status: Applied / acknowledgement received.");
+        card("MSC Cruises · Cruise Ambassador","User-confirmed submission · 25 Dec 2026. No matching acknowledgement found in the mailbox snapshot yet. Do not submit a duplicate.");
+        card("Explora Journeys · Assistant Retail Manager","Application receipt email found · 23 Dec 2026. Status: Applied / acknowledgement received.");
+        card("Costa Cruises · Shop Supervisor","CruiseCareers confirmation found · 24 Dec 2026. Status: Applied / submission confirmed.");
+        card("EFFY Jewelry · Jewelry Specialists / Brand Ambassadors","Application receipt email found · 24 Dec 2026. Status: Applied / acknowledgement received.");
+        card("EFFY Jewelry · Luxury Retail Associates / Brand Ambassadors","Separate application receipt email found · 24 Dec 2026. Status: Applied / acknowledgement received.");
+        card("Harding Brothers · Onboard Retail","Application acknowledgement found · 24 Dec 2026. Status: Under review; recruitment email describes a next assessment step.");
+        card("CruiseCareers / CSSI · Assessment","Assessment-completion email found · 24 Dec 2026. This confirms an assessment milestone, not a role-specific job application.");
+        card("Park West Gallery · Shipboard Sales","Recruiter replied · 24 Dec 2026. Applicants must use the employer's ATS. This reply is not proof that an application was submitted.");
+        card("ROHI Global Services · Guest Relations","Interview recorded in your tracker for 10 May 2027 at 10:00 AM. An earlier-slot request was sent on 21 Dec 2026.");
+        card("Air Borne Recruiting · Candidate registration","Registration acknowledgement found · 20 Dec 2026. This is a recruiter registration, not a confirmed employer application.");
+        card("Live sync status","The current Android build does not yet have Gmail OAuth permission. This snapshot makes the evidence visible inside Sailor One; automatic refresh requires a separate read-only Gmail connection and OAuth consent.");
+    }
+
     private void stat(LinearLayout row,String value,String caption){LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(11),dp(12),dp(7),dp(12));box.setBackground(shape(PANEL,14));box.addView(label(value,23,true,GREEN));box.addView(label(caption,9,true,MUTED));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMargins(dp(3),0,dp(3),0);row.addView(box,p);}
     private EditText input(String hint,int type){EditText e=new EditText(this);e.setHint(hint);e.setTextColor(Color.rgb(24,43,35));e.setHintTextColor(Color.rgb(119,145,132));e.setTextSize(15);e.setSingleLine(type!= (InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE));e.setInputType(type);return e;}
     private void add(){
