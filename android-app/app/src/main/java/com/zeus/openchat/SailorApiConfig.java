@@ -6,6 +6,21 @@ import java.net.URI;
 final class SailorApiConfig {
     private SailorApiConfig() {}
 
+    static boolean isValidHttpsUrl(String value) {
+        if (value == null || value.trim().isEmpty()) return false;
+        try {
+            URI uri = URI.create(value.trim());
+            return "https".equalsIgnoreCase(uri.getScheme())
+                    && uri.getHost() != null
+                    && !uri.getHost().trim().isEmpty()
+                    && uri.getUserInfo() == null
+                    && uri.getPort() != 0
+                    && uri.getPort() <= 65535;
+        } catch (IllegalArgumentException error) {
+            return false;
+        }
+    }
+
     static String normalizeBaseUrl(String value) {
         if (value == null || value.trim().isEmpty()) return "";
         try {
