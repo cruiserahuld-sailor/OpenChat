@@ -126,6 +126,29 @@ class SailorMailController extends Controller
         return response()->json(['data' => $query->get()], 200, ['Cache-Control' => 'no-store']);
     }
 
+    public function reject(string $id): JsonResponse
+    {
+        $updated = DB::table('sailor_mail_proposals')
+            ->where('id', $id)
+            ->where('review_status', 'pending_review')
+            ->update([
+                'review_status' => 'rejected',
+                'reviewed_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+        if ($updated === 0) {
+            $exists = DB::table('sailor_mail_proposals')->where('id', $id)->exists();
+            return response()->json(
+                ['error' => $exists ? 'Mail proposal has already been reviewed' : 'Mail proposal not found'],
+                $exists ? 409 : 404,
+                ['Cache-Control' => 'no-store']
+            );
+        }
+
+        return response()->json(['rejected' => true], 200, ['Cache-Control' => 'no-store']);
+    }
+
     public function approve(string $id): JsonResponse
     {
         $result = DB::transaction(function () use ($id) {
