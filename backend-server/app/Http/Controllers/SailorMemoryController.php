@@ -34,27 +34,69 @@ class SailorMemoryController extends Controller
             'verified_at' => ['nullable', 'date'],
             'ai_context_allowed' => ['nullable', 'boolean'],
         ]);
-        $now = now();
-        $existing = DB::table('sailor_memory_entries')->where('owner_key', 'primary')->where('memory_key', $data['memory_key'])->first();
-        $id = $existing->id ?? (string) Str::uuid();
 
-        DB::table('sailor_memory_entries')->updateOrInsert(
-            ['owner_key' => 'primary', 'memory_key' => $data['memory_key']],
-            [
-                'id' => $id,
-                'category' => $data['category'],
-                'content' => json_encode($data['content'], JSON_THROW_ON_ERROR),
-                'source_type' => $data['source_type'] ?? 'user_reported',
-                'source_reference' => $data['source_reference'] ?? null,
-                'confidence' => $data['confidence'] ?? 1.0,
-                'active' => true,
-                'ai_context_allowed' => $data['ai_context_allowed'] ?? ($existing->ai_context_allowed ?? false),
-                'verified_at' => $data['verified_at'] ?? null,
-                'created_at' => $existing->created_at ?? $now,
-                'updated_at' => $now,
-            ]
-        );
-        return response()->json(['data' => DB::table('sailor_memory_entries')->where('id', $id)->first()]);
+        $record = DB::transaction(function () use ($data) {
+            $now = now();
+            $existing = DB::table('sailor_memory_entries')
+                ->where('owner_key', 'primary')->where('memory_key', $data['memory_key'])->lockForUpdate()->first();
+            $id = $existing->id ?? (string) Str::uuid();
+            $newContent = json_encode($data['content'], JSON_THROW_ON_ERROR);
+            $oldContent = $existing->content ?? null;
+            $eventType = $existing ? 'updated' : 'created';
+
+            DB::table('sailor_memory_entries')->updateOrInsert(
+                ['owner_key' => 'primary', 'memory_key' => $data['memory_key']],
+                [
+                    'id' => $id,
+                    'category' => $data['category'],
+                    'content' => $newContent,
+                    'source_type' => $data['source_type'] ?? 'user_reported',
+                    'source_reference' => $data['source_reference'] ?? null,
+                    'confidence' => $data['confidence'] ?? 1.0,
+                    'active' => true,
+                    'ai_context_allowed' => $data['ai_context_allowed'] ?? ($existing->ai_context_allowed ?? false),
+                    'verified_at' => $data['verified_at'] ?? null,
+                    'created_at' => $existing->created_at ?? $now,
+                    'updated_at' => $now,
+                ]
+            );
+
+            if (!$existing || $oldContent !== $newContent) {
+                DB::table('sailor_memory_events')->insert([
+                    'id' => (string) Str::uuid(),
+                    'memory_entry_id' => $id,
+                    'event_type' => $eventType,
+                    'previous_content' => $oldContent,
+                    'current_content' => $newContent,
+                    'source_type' => $data['source_type'] ?? 'user_reported',
+                    'source_reference' => $data['source_reference'] ?? null,
+                    'occurred_at' => $now,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            }
+
+            return DB::table('sailor_memory_entries')->where('id', $id)->first();
+        });
+
+        return response()->json(['data' => $record]);
+    }
+
+    public function memoryHistory(string $id): JsonResponse
+    {
+        $exists = DB::table('sailor_memory_entries')
+            ->where('id', $id)->where('owner_key', 'primary')->exists();
+        if (!$exists) {
+            return response()->json(['error' => 'Memory entry not found'], 404);
+        }
+
+        return response()->json([
+            'data' => DB::table('sailor_memory_events')
+                ->where('memory_entry_id', $id)
+                ->orderByDesc('occurred_at')
+                ->limit(100)
+                ->get(),
+        ]);
     }
 
     public function archiveMemory(string $id): JsonResponse
