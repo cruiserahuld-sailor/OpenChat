@@ -37,6 +37,29 @@ class SailorMemoryApiTest extends TestCase
         ]);
     }
 
+
+    public function test_memory_changes_are_kept_in_append_only_history(): void
+    {
+        $first = $this->postJson('/api/sailor/v1/memory/upsert', [
+            'memory_key' => 'profile.next_action',
+            'category' => 'career',
+            'content' => ['action' => 'Check recruiter inbox'],
+        ])->assertOk();
+
+        $id = $first->json('data.id');
+
+        $this->postJson('/api/sailor/v1/memory/upsert', [
+            'memory_key' => 'profile.next_action',
+            'category' => 'career',
+            'content' => ['action' => 'Prepare for interview'],
+        ])->assertOk();
+
+        $history = $this->getJson('/api/sailor/v1/memory/' . $id . '/history')->assertOk();
+        $this->assertCount(2, $history->json('data'));
+        $this->assertSame('updated', $history->json('data.0.event_type'));
+        $this->assertSame('created', $history->json('data.1.event_type'));
+    }
+
     public function test_provider_quota_exhaustion_is_recorded_for_failover(): void
     {
         $response = $this->postJson('/api/sailor/v1/ai/providers/gemini/failure', [
