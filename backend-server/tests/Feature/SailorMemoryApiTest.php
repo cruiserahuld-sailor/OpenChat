@@ -117,6 +117,33 @@ class SailorMemoryApiTest extends TestCase
     }
 
 
+ 
+    public function test_stale_application_sync_cannot_regress_a_recorded_status(): void
+    {
+        $base = ['employer' => 'MSC Cruises', 'role' => 'Cruise Ambassador', 'status_basis' => 'user_reported'];
+        $this->postJson('/api/sailor/v1/applications/upsert', array_merge($base, ['status' => 'applied']))
+            ->assertOk()->assertJsonPath('data.status', 'applied');
+        $this->postJson('/api/sailor/v1/applications/upsert', array_merge($base, ['status' => 'interested', 'notes' => 'Stale import']))
+            ->assertOk()->assertJsonPath('data.status', 'applied');
+        $this->assertSame(1, DB::table('sailor_recruitment_applications')->count());
+        $this->assertSame(2, DB::table('sailor_recruitment_events')->count());
+        $latest = DB::table('sailor_recruitment_events')->orderByDesc('created_at')->first();
+        $this->assertStringContainsString('status_preserved_against_regression', $latest->details);
+    }
+
+    public function test_terminal_application_outcome_requires_explicit_correction_to_change(): void
+    {
+        $base = ['employer' => 'Example Cruise Line', 'role' => 'Guest Services', 'status_basis' => 'user_reported'];
+        $this->postJson('/api/sailor/v1/applications/upsert', array_merge($base, ['status' => 'rejected']))
+            ->assertOk()->assertJsonPath('data.status', 'rejected');
+        $this->postJson('/api/sailor/v1/applications/upsert', array_merge($base, ['status' => 'applied']))
+            ->assertOk()->assertJsonPath('data.status', 'rejected');
+        $this->postJson('/api/sailor/v1/applications/upsert', array_merge($base, [
+            'status' => 'applied', 'event_type' => 'status_corrected',
+            'event_source_reference' => 'User explicitly corrected the record.',
+        ]))->assertOk()->assertJsonPath('data.status', 'applied');
+    }
+
     public function test_ai_context_includes_only_explicitly_shared_application_records(): void
     {
         $this->postJson('/api/sailor/v1/applications/upsert', [

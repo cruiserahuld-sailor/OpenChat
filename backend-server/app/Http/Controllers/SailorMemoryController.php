@@ -150,7 +150,7 @@ class SailorMemoryController extends Controller
             'next_action' => ['nullable', 'string', 'max:1000'],
             'next_action_at' => ['nullable', 'date'],
             'notes' => ['nullable', 'string', 'max:5000'],
-            'event_type' => ['nullable', 'string', 'max:60'],
+            'event_type' => ['nullable', 'in:status_corrected,evidence_added,note_updated'],
             'event_source_reference' => ['nullable', 'string', 'max:512'],
         ]);
 
@@ -158,36 +158,56 @@ class SailorMemoryController extends Controller
             ? 'external:' . mb_strtolower(trim($data['external_reference']))
             : 'role:' . mb_strtolower(trim($data['employer'])) . '|' . mb_strtolower(trim($data['role'])) . '|' . mb_strtolower(trim($data['vessel'] ?? ''));
         $identity = hash('sha256', $identityBasis);
-        $existing = DB::table('sailor_recruitment_applications')->where('identity_hash', $identity)->first();
-        $id = $existing->id ?? (string) Str::uuid();
-        $oldStatus = $existing->status ?? null;
-        $now = now();
-        $record = collect($data)->except(['event_type', 'event_source_reference'])->all();
-        $record['identity_hash'] = $identity;
-        $record['ai_context_allowed'] = $data['ai_context_allowed'] ?? ($existing->ai_context_allowed ?? false);
-        $record['updated_at'] = $now;
-        if (!$existing) $record['created_at'] = $now;
 
-        DB::table('sailor_recruitment_applications')->updateOrInsert(
-            ['identity_hash' => $identity],
-            array_merge(['id' => $id], $record)
-        );
+        $record = DB::transaction(function () use ($data, $identity) {
+            $existing = DB::table('sailor_recruitment_applications')
+                ->where('identity_hash', $identity)->lockForUpdate()->first();
+            $id = $existing->id ?? (string) Str::uuid();
+            $oldStatus = $existing->status ?? null;
+            $requestedStatus = $data['status'];
+            $progression = ['interested' => 0, 'researching' => 1, 'registered' => 2, 'enquiry' => 3, 'applied' => 4, 'assessment' => 5, 'interview' => 6, 'offer' => 7, 'joining' => 8, 'hired' => 9];
+            $terminalStatuses = ['hired', 'rejected', 'withdrawn'];
+            $explicitCorrection = ($data['event_type'] ?? null) === 'status_corrected';
+            $effectiveStatus = $requestedStatus;
 
-        if (!$existing || $oldStatus !== $data['status'] || !empty($data['event_type'])) {
-            DB::table('sailor_recruitment_events')->insert([
-                'id' => (string) Str::uuid(),
-                'application_id' => $id,
-                'event_type' => $data['event_type'] ?? ($existing ? 'status_updated' : 'record_created'),
-                'status' => $data['status'],
-                'source_type' => $data['status_basis'] ?? 'user_reported',
-                'source_reference' => $data['event_source_reference'] ?? $data['evidence_url'] ?? null,
-                'details' => json_encode(['previous_status' => $oldStatus], JSON_THROW_ON_ERROR),
-                'occurred_at' => $data['last_evidence_at'] ?? $now,
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]);
-        }
-        return response()->json(['data' => DB::table('sailor_recruitment_applications')->where('id', $id)->first()]);
+            // Stale imports cannot move an application backwards; terminal outcomes require an explicit correction.
+            if ($oldStatus !== null && !$explicitCorrection) {
+                if (in_array($oldStatus, $terminalStatuses, true)) {
+                    $effectiveStatus = $oldStatus;
+                } elseif (isset($progression[$oldStatus], $progression[$requestedStatus])
+                    && $progression[$requestedStatus] < $progression[$oldStatus]) {
+                    $effectiveStatus = $oldStatus;
+                }
+            }
+
+            $now = now();
+            $record = collect($data)->except(['event_type', 'event_source_reference'])->all();
+            $record['status'] = $effectiveStatus;
+            $record['identity_hash'] = $identity;
+            $record['ai_context_allowed'] = $data['ai_context_allowed'] ?? ($existing->ai_context_allowed ?? false);
+            $record['updated_at'] = $now;
+            if (!$existing) $record['created_at'] = $now;
+            DB::table('sailor_recruitment_applications')->updateOrInsert(
+                ['identity_hash' => $identity], array_merge(['id' => $id], $record)
+            );
+
+            if (!$existing || $oldStatus !== $effectiveStatus || !empty($data['event_type']) || !empty($data['evidence_url'])) {
+                DB::table('sailor_recruitment_events')->insert([
+                    'id' => (string) Str::uuid(),
+                    'application_id' => $id,
+                    'event_type' => $data['event_type'] ?? ($oldStatus === null ? 'record_created' : ($oldStatus !== $effectiveStatus ? 'status_updated' : 'evidence_added')),
+                    'status' => $effectiveStatus,
+                    'source_type' => $data['status_basis'] ?? 'user_reported',
+                    'source_reference' => $data['event_source_reference'] ?? $data['evidence_url'] ?? null,
+                    'details' => json_encode(['previous_status' => $oldStatus, 'requested_status' => $requestedStatus, 'status_preserved_against_regression' => $requestedStatus !== $effectiveStatus], JSON_THROW_ON_ERROR),
+                    'occurred_at' => $data['last_evidence_at'] ?? $now,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            }
+            return DB::table('sailor_recruitment_applications')->where('id', $id)->first();
+        });
+        return response()->json(['data' => $record]);
     }
 
     public function providerStates(): JsonResponse
