@@ -56,6 +56,21 @@ class FirebaseOwnerAuthenticationTest extends TestCase
             ->assertJsonPath('owner_uid', 'rahul-owner-uid');
     }
 
+    public function test_mobile_workspace_data_routes_reject_requests_without_firebase_owner_authentication(): void
+    {
+        $this->getJson('/api/sailor/v1/mobile/jobs')->assertUnauthorized();
+        $this->getJson('/api/sailor/v1/mobile/memory')->assertUnauthorized();
+        $this->getJson('/api/sailor/v1/mobile/applications')->assertUnauthorized();
+        $this->getJson('/api/sailor/v1/mobile/ai/providers')->assertUnauthorized();
+
+        $this->postJson('/api/sailor/v1/mobile/ai/respond', ['prompt' => 'test'])
+            ->assertUnauthorized();
+        $this->postJson('/api/sailor/v1/mobile/memory/upsert', [])
+            ->assertUnauthorized();
+        $this->postJson('/api/sailor/v1/mobile/applications/upsert', [])
+            ->assertUnauthorized();
+    }
+
     public function test_mobile_session_fails_closed_when_owner_allowlist_is_not_configured(): void
     {
         config(['firebase_auth.owner_uid' => '']);
