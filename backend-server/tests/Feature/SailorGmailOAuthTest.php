@@ -1,0 +1,160 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Http\Controllers\SailorGmailOAuthController;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+class SailorGmailOAuthTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const OWNER = 'firebase-owner-uid';
+    private const SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config([
+            'services.google_gmail.client_id' => 'test-client-id',
+            'services.google_gmail.client_secret' => 'test-client-secret',
+            'services.google_gmail.redirect_uri' => 'https://sailor.example.test/api/sailor/v1/mobile/mail/oauth/callback',
+        ]);
+    }
+
+    private function ownerRequest(): Request
+    {
+        $request = Request::create('/api/sailor/v1/mobile/mail/oauth/start', 'GET');
+        $request->attributes->set('sailor_owner_uid', self::OWNER);
+        return $request;
+    }
+
+    private function start(): array
+    {
+        $response = app(SailorGmailOAuthController::class)->start($this->ownerRequest());
+        $this->assertSame(200, $response->getStatusCode());
+        return json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
+    }
+
+    private function callback(string $state, string $code = 'authorization-code')
+    {
+        $request = Request::create('/api/sailor/v1/mobile/mail/oauth/callback', 'GET', [
+            'state' => $state,
+            'code' => $code,
+        ]);
+        return app(SailorGmailOAuthController::class)->callback($request);
+    }
+
+    public function test_start_creates_short_lived_hashed_owner_bound_state_and_requests_only_readonly_scope(): void
+    {
+        $payload = $this->start();
+        parse_str((string) parse_url($payload['authorization_url'], PHP_URL_QUERY), $query);
+
+        $this->assertSame(self::SCOPE, $query['scope']);
+        $this->assertSame('code', $query['response_type']);
+        $this->assertSame('offline', $query['access_type']);
+        $this->assertSame('consent', $query['prompt']);
+        $this->assertSame(600, $payload['expires_in_seconds']);
+        $this->assertNotEmpty($query['state']);
+        $this->assertNotSame($query['state'], DB::table('sailor_gmail_oauth_states')->value('state_hash'));
+        $this->assertSame(hash('sha256', $query['state']), DB::table('sailor_gmail_oauth_states')->value('state_hash'));
+        $this->assertSame(self::OWNER, DB::table('sailor_gmail_oauth_states')->value('owner_uid'));
+    }
+
+    public function test_callback_consumes_state_once_verifies_mailbox_and_encrypts_refresh_token(): void
+    {
+        $payload = $this->start();
+        parse_str((string) parse_url($payload['authorization_url'], PHP_URL_QUERY), $query);
+
+        Http::fake([
+            'oauth2.googleapis.com/token' => Http::response([
+                'access_token' => 'short-lived-access-token',
+                'refresh_token' => 'private-refresh-token',
+                'scope' => self::SCOPE,
+                'token_type' => 'Bearer',
+                'expires_in' => 3600,
+            ], 200),
+            'gmail.googleapis.com/gmail/v1/users/me/profile' => Http::response([
+                'emailAddress' => 'Rahul.Example@gmail.com',
+                'messagesTotal' => 12,
+            ], 200),
+        ]);
+
+        $response = $this->callback($query['state']);
+        $this->assertSame(200, $response->getStatusCode());
+        $body = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertTrue($body['connected']);
+        $this->assertSame('rahul.example@gmail.com', $body['mailbox']);
+        $this->assertFalse($body['sync_enabled']);
+
+        $connection = DB::table('sailor_gmail_connections')->where('owner_uid', self::OWNER)->first();
+        $this->assertNotNull($connection);
+        $this->assertNotSame('private-refresh-token', $connection->refresh_token_encrypted);
+        $this->assertSame('private-refresh-token', Crypt::decryptString($connection->refresh_token_encrypted));
+        $this->assertSame(self::SCOPE, $connection->granted_scope);
+        $this->assertNotNull(DB::table('sailor_gmail_oauth_states')->value('consumed_at'));
+
+        $replay = $this->callback($query['state']);
+        $this->assertSame(400, $replay->getStatusCode());
+        $this->assertSame(1, DB::table('sailor_gmail_connections')->count());
+    }
+
+    public function test_callback_rejects_grants_without_exact_gmail_readonly_scope(): void
+    {
+        $payload = $this->start();
+        parse_str((string) parse_url($payload['authorization_url'], PHP_URL_QUERY), $query);
+
+        Http::fake([
+            'oauth2.googleapis.com/token' => Http::response([
+                'access_token' => 'access-token',
+                'refresh_token' => 'refresh-token',
+                'scope' => 'https://www.googleapis.com/auth/gmail.modify',
+            ], 200),
+        ]);
+
+        $response = $this->callback($query['state']);
+        $this->assertSame(403, $response->getStatusCode());
+        $this->assertSame(0, DB::table('sailor_gmail_connections')->count());
+    }
+
+    public function test_callback_rejects_expired_or_unknown_state_before_token_exchange(): void
+    {
+        $payload = $this->start();
+        parse_str((string) parse_url($payload['authorization_url'], PHP_URL_QUERY), $query);
+        DB::table('sailor_gmail_oauth_states')->update(['expires_at' => now()->subMinute()]);
+
+        Http::fake();
+        $response = $this->callback($query['state']);
+        $this->assertSame(400, $response->getStatusCode());
+        Http::assertNothingSent();
+    }
+
+    public function test_status_and_disconnect_are_scoped_to_authenticated_owner(): void
+    {
+        DB::table('sailor_gmail_connections')->insert([
+            'id' => (string) \Illuminate\Support\Str::uuid(),
+            'owner_uid' => self::OWNER,
+            'mailbox_email' => 'rahul@example.com',
+            'refresh_token_encrypted' => Crypt::encryptString('secret-refresh-token'),
+            'granted_scope' => self::SCOPE,
+            'connection_status' => 'connected',
+            'connected_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $controller = app(SailorGmailOAuthController::class);
+        $status = json_decode($controller->status($this->ownerRequest())->getContent(), true);
+        $this->assertTrue($status['connected']);
+        $this->assertSame('rahul@example.com', $status['mailbox']);
+        $this->assertFalse($status['sync_enabled']);
+
+        $controller->disconnect($this->ownerRequest());
+        $this->assertSame(0, DB::table('sailor_gmail_connections')->where('owner_uid', self::OWNER)->count());
+    }
+}
