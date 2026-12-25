@@ -1,16 +1,18 @@
 ## Sailor One — personal ship-joining workspace
 
-Sailor One is a private, local-first Android workspace focused on one user's cruise-career search and ship-joining progress. The offline core requires no server, account, API key, cloud database, subscription or network permission.
+Sailor One is a private, local-first Android workspace focused on one user's cruise-career search and ship-joining progress. The offline pipeline requires no server, account, cloud database or subscription. Gemini chat uses Firebase AI Logic when the Firebase project is configured and the no-cost Gemini Developer API is enabled; chat connectivity is separate from offline application tracking.
 
 ### Product focus
 - Hotel Department opportunities: Guest Services, Front Desk, Reception and Purser.
 - Onboard retail opportunities: cruise retail operators and brands such as Harding+, Starboard, Effy and Park West.
 - Personal joining target displayed on the dashboard: February 2027 onward.
 - A personal pipeline from Interested / Researching through Applied, Assessment, Interview, Offer, Joining and Hired.
-- Quick counts for saved leads, applications and interviews.
+- Quick counts for saved leads, applications and interviews, plus a live stage-distribution chart calculated from local records.
+- A Gmail activity screen showing the verified recruitment-email snapshot imported on 25 Dec 2026. This is a read-only snapshot, not live Gmail synchronisation; the app still needs its own Gmail OAuth consent flow.
 - Vacancy source and direct application URL fields, plus follow-up notes.
 - Recruitment-safety guidance for zero-fee hiring, official employer portals, Indian RPSL checks, written offers and document privacy.
-- JSON backup export through Android's document picker.
+- JSON backup export through Android's document picker. Cloud restore merges missing records only; it never replaces existing applications.
+- Application records cannot be deleted from the app. Stage changes remain available, and existing records are preserved during restore.
 
 ### Privacy and safety
 Records are stored in a private SQLite database in app storage. The manifest does not request INTERNET permission. Uninstalling the app or clearing its storage deletes local records; export backups periodically and protect them because notes and links may be sensitive. Do not store passport numbers, OTPs, bank details or identity-document scans in opportunity notes.
