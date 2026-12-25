@@ -169,7 +169,7 @@ class SailorMemoryApiTest extends TestCase
 
         $history = $this->getJson('/api/sailor/v1/applications/' . $applicationId . '/events')
             ->assertOk()
-            ->assertHeader('Cache-Control', 'no-store');
+            ->assertHeader('Cache-Control', 'no-store, private');
 
         $this->assertCount(2, $history->json('data'));
         $this->assertSame('status_updated', $history->json('data.0.event_type'));
