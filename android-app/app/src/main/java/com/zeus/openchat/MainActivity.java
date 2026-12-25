@@ -45,7 +45,9 @@ public final class MainActivity extends Activity {
         db=new LocalDb(this);
         android.content.SharedPreferences setup=getSharedPreferences("sailor_one_setup",MODE_PRIVATE);
         if(!setup.getBoolean("documented_pipeline_seeded_v1",false)){
-            db.seedDocumentedPipelineIfEmpty();
+            // Seed only a genuinely empty first-run database. Existing users' records,
+            // deletions and restored backups must never be repopulated on upgrade.
+            if(db.count()==0) db.seedDocumentedPipelineIfEmpty();
             setup.edit().putBoolean("documented_pipeline_seeded_v1",true).apply();
         }
         home();
