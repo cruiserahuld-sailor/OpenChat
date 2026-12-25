@@ -329,7 +329,7 @@ public final class MainActivity extends Activity {
         void insert(String co,String ro,String de,String li,String lo,String so,String ap,String no){insertWithStatus(co,ro,de,li,lo,so,ap,no,"Interested");}
         private void insertWithStatus(String co,String ro,String de,String li,String lo,String so,String ap,String no,String status){ContentValues v=new ContentValues();v.put("company",co.trim());v.put("role",ro.trim());v.put("department",de.trim());v.put("cruise_line",li.trim());v.put("location",lo.trim());v.put("source_url",so.trim());v.put("apply_url",ap.trim());v.put("status",status);v.put("notes",no.trim());v.put("created_at",System.currentTimeMillis());getWritableDatabase().insertOrThrow("opportunities",null,v);}
         private void insertIfMissing(String co,String ro,String de,String li,String lo,String so,String ap,String no,String status){
-            Cursor existing=getReadableDatabase().rawQuery("SELECT 1 FROM opportunities WHERE company=? AND role=? LIMIT 1",new String[]{co,ro});
+            Cursor existing=getReadableDatabase().rawQuery("SELECT 1 FROM opportunities WHERE company=? AND role=? AND location=? LIMIT 1",new String[]{co,ro,lo});
             boolean found=existing.moveToFirst();existing.close();
             if(!found)insertWithStatus(co,ro,de,li,lo,so,ap,no,status);
         }
