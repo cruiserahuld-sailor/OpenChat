@@ -52,6 +52,45 @@ class SailorMemoryApiTest extends TestCase
     }
 
 
+
+    public function test_router_fails_over_after_free_provider_quota_exhaustion(): void
+    {
+        config(['sailor_ai.providers' => [
+            'primary_test' => [
+                'enabled' => true, 'free_confirmed' => true, 'driver' => 'gemini',
+                'model' => 'gemini-test', 'api_key' => 'test-only', 
+                'base_url' => 'https://generativelanguage.googleapis.com/v1beta', 'priority' => 1,
+            ],
+            'fallback_test' => [
+                'enabled' => true, 'free_confirmed' => true, 'driver' => 'openai_compatible',
+                'model' => 'fallback-test', 'api_key' => 'test-only',
+                'base_url' => 'https://fallback.example/v1', 'priority' => 2,
+            ],
+        ]]);
+
+        Http::fake([
+            'generativelanguage.googleapis.com/*' => Http::response(['error' => ['message' => 'quota exceeded']], 429),
+            'fallback.example/*' => Http::response([
+                'choices' => [['message' => ['content' => 'Fallback succeeded using the same Sailor One memory.']]],
+            ], 200),
+        ]);
+
+        $result = app(FreeAiRouter::class)->respond('Test failover', 'unit_test');
+
+        $this->assertSame('fallback_test', $result['provider']);
+        $this->assertTrue($result['fallback_used']);
+        $this->assertDatabaseHas('sailor_ai_provider_states', [
+            'provider' => 'primary_test',
+            'model' => 'gemini-test',
+            'state' => 'quota_exhausted',
+        ]);
+        $this->assertDatabaseHas('sailor_ai_usage_events', [
+            'provider' => 'fallback_test',
+            'outcome' => 'success',
+            'estimated_cost' => 0,
+        ]);
+    }
+
     public function test_new_memory_is_not_shared_with_ai_without_explicit_opt_in(): void
     {
         $this->postJson('/api/sailor/v1/memory/upsert', [
