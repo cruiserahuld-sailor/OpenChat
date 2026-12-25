@@ -103,7 +103,7 @@ class ScanSailorJobSources extends Command
                 $title = Str::limit(trim(strip_tags((string) ($posting['title'] ?? ''))), 180, '');
                 if ($title === '') continue;
                 $company = trim((string) data_get($posting, 'hiringOrganization.name', '')) ?: $source->employer;
-                $description = trim(strip_tags((string) ($posting['description'] ?? '')));
+                $description = $integrity['description'];
                 $requirements = $this->extractRequirements($description);
                 $hash = hash('sha256', Str::lower($canonical) . '|' . Str::lower($title));
                 $existing = SailorJobLead::query()->where('source_url_hash', $hash)->first();
