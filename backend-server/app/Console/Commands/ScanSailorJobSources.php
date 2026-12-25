@@ -223,7 +223,7 @@ class ScanSailorJobSources extends Command
         $description = Str::lower(strip_tags((string) ($posting['description'] ?? '')));
         $text = $title . ' ' . $description;
         $shipboard = preg_match('/\b(onboard|on-board|shipboard|ship-based|at sea|cruise ship|vessel|seafarer|crew member|life at sea)\b/', $text);
-        $role = preg_match('/\b(guest service|front desk|reception|guest relation|purser|cruise ambassador|shore excursion|retail|sales associate|jewell?ery|watch|art sales|gallery|reservation|passenger service|guest experience|hotel operations|concierge|customer service)\b/', $title);
+        $role = preg_match('/\b(guest services?|front desk|reception|guest relations?|purser|cruise ambassador|shore excursions?|retail|sales associates?|jewell?ery|watch|art sales|gallery|reservations?|passenger services?|guest experience|hotel operations|concierge|customer service)\b/', $title);
         $remote = preg_match('/\b(remote|work from home|shore-based|shore side|land-based|office-based)\b/', $text);
         return (bool) ($shipboard && $role && !$remote);
     }
