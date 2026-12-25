@@ -33,10 +33,12 @@ import java.util.Set;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.OutputStream;
+import java.io.InputStream;
+import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 
 public final class MainActivity extends Activity {
-    private static final int BACKUP=41;
+    private static final int BACKUP=41, RESTORE_BACKUP=42;
     private static final int BG=Color.rgb(7,20,17), PANEL=Color.rgb(15,39,32), PANEL2=Color.rgb(20,54,43);
     private static final int GREEN=Color.rgb(44,190,125), MINT=Color.rgb(153,238,198), GOLD=Color.rgb(221,190,116);
     private static final int FG=Color.rgb(242,249,245), MUTED=Color.rgb(166,193,180);
@@ -181,6 +183,7 @@ public final class MainActivity extends Activity {
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(11);body.addView(box,p);animate(box);
         }while(c.moveToNext());c.close();
         gap(8);body.addView(btn("EXPORT MY BACKUP",false,this::exportBackup),new LinearLayout.LayoutParams(-1,dp(50)));
+        gap(7);body.addView(btn("IMPORT LOCAL BACKUP · MERGE ONLY",false,this::importBackup),new LinearLayout.LayoutParams(-1,dp(50)));
         gap(7);body.addView(btn("BACK UP TO MY PRIVATE CLOUD",false,this::confirmCloudBackup),new LinearLayout.LayoutParams(-1,dp(50)));
         gap(7);body.addView(btn("RESTORE FROM MY PRIVATE CLOUD",false,this::restoreCloudBackup),new LinearLayout.LayoutParams(-1,dp(50)));
     }
@@ -416,12 +419,57 @@ public final class MainActivity extends Activity {
                 .setNegativeButton("CLOSE",null).show();
         });
     }
+    private void importBackup(){
+        Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("application/json");
+        startActivityForResult(intent,RESTORE_BACKUP);
+    }
     private void exportBackup(){
         try{JSONArray arr=new JSONArray();Cursor c=db.all();while(c.moveToNext()){JSONObject o=new JSONObject();String[] cols={"id","company","role","department","cruise_line","location","source_url","apply_url","status","notes","created_at"};for(String k:cols)o.put(k,c.getString(c.getColumnIndexOrThrow(k)));arr.put(o);}c.close();JSONObject root=new JSONObject();root.put("app","Sailor One");root.put("format_version",1);root.put("opportunities",arr);backupJson=root.toString(2);
             Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("application/json");i.putExtra(Intent.EXTRA_TITLE,"sailor-one-backup.json");startActivityForResult(i,BACKUP);
         }catch(Exception e){toast("Could not prepare backup.");}
     }
-    @Override protected void onActivityResult(int req,int res,Intent data){super.onActivityResult(req,res,data);if(req==BACKUP&&res==RESULT_OK&&data!=null&&backupJson!=null){try(OutputStream o=getContentResolver().openOutputStream(data.getData())){o.write(backupJson.getBytes(StandardCharsets.UTF_8));toast("Backup exported.");}catch(Exception e){toast("Backup export failed.");}}backupJson=null;}
+    @Override protected void onActivityResult(int req,int res,Intent data){
+        super.onActivityResult(req,res,data);
+        if(req==BACKUP&&res==RESULT_OK&&data!=null&&backupJson!=null){
+            try(OutputStream output=getContentResolver().openOutputStream(data.getData())){
+                if(output==null) throw new IllegalStateException("Could not open backup destination");
+                output.write(backupJson.getBytes(StandardCharsets.UTF_8));
+                toast("Backup exported. Keep this file safe before changing app installations.");
+            }catch(Exception error){toast("Backup export failed.");}
+            backupJson=null;
+            return;
+        }
+        if(req==RESTORE_BACKUP&&res==RESULT_OK&&data!=null&&data.getData()!=null){
+            try(InputStream input=getContentResolver().openInputStream(data.getData());
+                ByteArrayOutputStream output=new ByteArrayOutputStream()){
+                if(input==null) throw new IllegalStateException("Could not open backup file");
+                byte[] buffer=new byte[8192];int total=0,read;
+                while((read=input.read(buffer))!=-1){
+                    total+=read;
+                    if(total>700*1024) throw new IllegalArgumentException("Backup exceeds 700 KB");
+                    output.write(buffer,0,read);
+                }
+                JSONObject root=new JSONObject(output.toString("UTF-8"));
+                JSONArray items=root.optJSONArray("opportunities");
+                if(root.optInt("format_version",-1)!=1||items==null||items.length()>5000)
+                    throw new IllegalArgumentException("Unsupported or invalid backup");
+                for(int i=0;i<items.length();i++){
+                    JSONObject item=items.optJSONObject(i);
+                    if(item==null||item.optString("company").trim().isEmpty()||item.optString("role").trim().isEmpty())
+                        throw new IllegalArgumentException("Backup contains an invalid application");
+                }
+                int added=db.mergeFromBackup(items);
+                toast(added+" missing records imported. Existing applications were preserved.");
+                records();
+            }catch(Exception error){
+                new AlertDialog.Builder(this).setTitle("Backup import stopped safely")
+                    .setMessage("The file could not be validated. No existing application was deleted or overwritten.")
+                    .setPositiveButton("OK",null).show();
+            }
+        }
+    }
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
     private static final class LocalDb extends SQLiteOpenHelper{
         LocalDb(Activity a){super(a,"sailor_one_local.db",null,2);}
