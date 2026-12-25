@@ -1,0 +1,68 @@
+name: Sailor One Task Queue Coordinator
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "30 2 * * *" # 08:00 Asia/Kolkata
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sailor-one-coordinator
+  cancel-in-progress: false
+
+jobs:
+  validate-and-report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout task queue
+        uses: actions/checkout@v4
+
+      - name: Validate persistent task queue
+        id: queue
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const q = JSON.parse(fs.readFileSync('automation/task-queue.json', 'utf8'));
+          if (q.schema_version !== 1 || q.project !== 'Sailor One') throw new Error('Unsupported queue schema');
+          if (!Array.isArray(q.tasks) || q.tasks.length === 0) throw new Error('Task queue is empty');
+          const ids = new Set();
+          for (const t of q.tasks) {
+            if (!t.id || ids.has(t.id)) throw new Error('Missing or duplicate task id: ' + t.id);
+            ids.add(t.id);
+            if (!Number.isInteger(t.priority) || !t.status || !Array.isArray(t.depends_on) || !Array.isArray(t.acceptance)) {
+              throw new Error('Invalid task record: ' + t.id);
+            }
+          }
+          for (const t of q.tasks) for (const dep of t.depends_on) if (!ids.has(dep)) throw new Error('Unknown dependency ' + dep + ' for ' + t.id);
+          if (q.policy.cost_ceiling_inr !== 0 || q.policy.allow_merge !== false || q.policy.allow_production_deploy !== false || q.policy.allow_paid_services !== false) {
+            throw new Error('Safety policy regression detected');
+          }
+          const pending = q.tasks.filter(t => !['done','cancelled'].includes(t.status)).length;
+          const done = q.tasks.length - pending;
+          fs.mkdirSync('coordinator-report', {recursive:true});
+          const report = [
+            '# Sailor One task queue run',
+            '',
+            '- Commit: ' + process.env.GITHUB_SHA,
+            '- Trigger: ' + process.env.GITHUB_EVENT_NAME,
+            '- Tasks: ' + q.tasks.length,
+            '- Done: ' + done,
+            '- Open/blocked: ' + pending,
+            '',
+            '## Next actions',
+            ...q.tasks.filter(t => !['done','cancelled'].includes(t.status)).sort((a,b)=>a.priority-b.priority).map(t => '- ['+t.id+'] '+t.title+' — '+t.status+'. Next: '+t.next_action)
+          ].join('\n');
+          fs.writeFileSync('coordinator-report/summary.md', report);
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'task_count='+q.tasks.length+'\nopen_count='+pending+'\n');
+          NODE
+
+      - name: Publish run report
+        uses: actions/upload-artifact@v4
+        with:
+          name: sailor-one-coordinator-report
+          path: coordinator-report/summary.md
+          retention-days: 30
