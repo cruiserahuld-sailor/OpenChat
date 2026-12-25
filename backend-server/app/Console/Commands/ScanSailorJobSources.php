@@ -38,10 +38,18 @@ class ScanSailorJobSources extends Command
                 $found += $result['found'];
                 $new += $result['new'];
                 $updated += $result['updated'];
+                $pageErrors = $result['page_errors'] ?? [];
+                $pageErrorMessage = $pageErrors
+                    ? Str::limit(implode("\n", $pageErrors), 1800)
+                    : null;
+                if ($pageErrorMessage !== null) {
+                    $errors[] = $source->employer . ': ' . $pageErrorMessage;
+                    $this->warn($source->employer . ': ' . $pageErrorMessage);
+                }
                 $source->forceFill([
                     'last_checked_at' => now(),
                     'last_http_status' => $result['http_status'],
-                    'last_error' => null,
+                    'last_error' => $pageErrorMessage,
                 ])->save();
             } catch (\Throwable $error) {
                 $message = Str::limit($error->getMessage(), 1800);
@@ -79,6 +87,7 @@ class ScanSailorJobSources extends Command
         $seen = [];
         $found = $new = $updated = 0;
         $firstStatus = null;
+        $pageErrors = [];
         $maxPages = max(1, min(40, (int) $source->max_pages));
 
         while ($queue && count($seen) < $maxPages) {
@@ -93,6 +102,7 @@ class ScanSailorJobSources extends Command
             if ($firstStatus === null) $firstStatus = $response->status();
             if (!$response->successful()) {
                 if ($url === $root) throw new \RuntimeException('Source returned HTTP ' . $response->status());
+                $pageErrors[] = $url . ' returned HTTP ' . $response->status();
                 continue;
             }
 
@@ -143,7 +153,13 @@ class ScanSailorJobSources extends Command
             }
         }
 
-        return ['found' => $found, 'new' => $new, 'updated' => $updated, 'http_status' => $firstStatus];
+        return [
+            'found' => $found,
+            'new' => $new,
+            'updated' => $updated,
+            'http_status' => $firstStatus,
+            'page_errors' => $pageErrors,
+        ];
     }
 
     private function safeUrl(string $url): string
