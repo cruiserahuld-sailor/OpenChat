@@ -5,6 +5,8 @@ namespace App\Http\Api\Controllers;
 use App\Http\Controllers\Controller;
 use App\Http\Responses\ChatbotResponse;
 use App\Models\Chatbot;
+use App\Models\ChatHistory;
+use Ramsey\Uuid\Uuid;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -102,16 +104,46 @@ class MessageController extends Controller
             );
         }
 
+        // Browser history is always loaded server-side. Never trust a transcript
+        // supplied by the client as authoritative context.
+        $sessionId = $request->header('X-OpenChat-Session');
+        if (!is_string($sessionId) || !preg_match('/^[a-f0-9]{64}$/', $sessionId)) {
+            $sessionId = null;
+        }
+
+        $history = [];
+        if ($sessionId !== null) {
+            $history = ChatHistory::where('chatbot_id', $bot->getId()->toString())
+                ->where('session_id', $sessionId)
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
+                ->limit(40)
+                ->get(['from', 'message'])
+                ->reverse()
+                ->values()
+                ->map(function (ChatHistory $entry) {
+                    if ($entry->from === 'user') {
+                        return 'Human: ' . $entry->message;
+                    }
+                    if ($entry->from === 'bot') {
+                        return 'Assistant: ' . $entry->message;
+                    }
+                    return null;
+                })
+                ->filter()
+                ->values()
+                ->all();
+        }
+
         $message = $request->input('content');
 
-
-        // otherwise, send the message to the bot
+        // Keep the existing LLM request and response contract for the widget.
         $response = Http::timeout(200)->post('http://llm-server:3000/api/chat', [
             'question' => $message,
             'namespace' => $bot->getId()->toString(),
             'mode' => "assistant",
             'initial_prompt' => $bot->getPromptMessage(),
-            'history' => $request->input('history')
+            'history' => $history,
         ]);
 
         if (is_null($response->json())) {
@@ -125,14 +157,33 @@ class MessageController extends Controller
                 ]
             );
         }
-        $botResponse = new ChatbotResponse($response->json());
 
+        $botResponse = new ChatbotResponse($response->json());
+        $reply = $botResponse->getBotReply();
+
+        if ($sessionId !== null) {
+            $userTurn = new ChatHistory();
+            $userTurn->setId(Uuid::uuid7());
+            $userTurn->setChatbotId($bot->getId());
+            $userTurn->setFromUser();
+            $userTurn->setMessage($message);
+            $userTurn->setSessionId($sessionId);
+            $userTurn->save();
+
+            $botTurn = new ChatHistory();
+            $botTurn->setId(Uuid::uuid7());
+            $botTurn->setChatbotId($bot->getId());
+            $botTurn->setFromBot();
+            $botTurn->setMessage($reply);
+            $botTurn->setSessionId($sessionId);
+            $botTurn->save();
+        }
 
         return response()->json(
             [
                 "type" => "text",
                 "response" => [
-                    "text" => $botResponse->getBotReply()
+                    "text" => $reply
                 ]
             ]
         );
