@@ -234,15 +234,19 @@ class ChatbotController extends Controller
         // Find the chatbot by token
         $bot = Chatbot::where('token', $token)->firstOrFail();
 
-        // initiate a cookie if it doesn't exist
+        // Give each browser visitor a stable, opaque session ID. The widget sends
+        // it on its API requests so chat history is scoped to this bot + visitor.
         $cookieName = 'chatbot_' . $bot->getId()->toString();
-        if (!Cookie::has($cookieName)) {
-            $cookieValue = Str::random(20);
-            Cookie::queue($cookieName, $cookieValue, 60 * 24 * 365);
+        $sessionId = Cookie::get($cookieName);
+
+        if (!is_string($sessionId) || !preg_match('/^[a-f0-9]{64}$/', $sessionId)) {
+            $sessionId = bin2hex(random_bytes(32));
+            Cookie::queue($cookieName, $sessionId, 60 * 24 * 365);
         }
 
         return view('chat', [
             'bot' => $bot,
+            'sessionId' => $sessionId,
         ]);
     }
 
