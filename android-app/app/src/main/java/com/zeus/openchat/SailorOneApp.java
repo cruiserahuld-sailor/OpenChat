@@ -15,7 +15,9 @@ public final class SailorOneApp extends Application {
     @Override public void onCreate() {
         super.onCreate();
         FirebaseApp app = FirebaseApp.initializeApp(this);
-        if (BuildConfig.SAILOR_API_BASE_URL != null && !BuildConfig.SAILOR_API_BASE_URL.trim().isEmpty()) {\n            scheduleDailyJobRefresh();\n        }
+        if (BuildConfig.SAILOR_API_BASE_URL != null && !BuildConfig.SAILOR_API_BASE_URL.trim().isEmpty()) {
+            scheduleDailyJobRefresh();
+        }
         if (app != null) {
             try {
                 // Install the build-variant-specific provider before any Firebase product is used.
