@@ -51,6 +51,31 @@ class SailorMemoryApiTest extends TestCase
         ]);
     }
 
+
+    public function test_new_memory_is_not_shared_with_ai_without_explicit_opt_in(): void
+    {
+        $this->postJson('/api/sailor/v1/memory/upsert', [
+            'memory_key' => 'private.passport_note',
+            'category' => 'private',
+            'content' => ['note' => 'must stay private'],
+            'source_type' => 'user_reported',
+        ])->assertOk()->assertJsonPath('data.ai_context_allowed', false);
+
+        $this->assertDatabaseHas('sailor_memory_entries', [
+            'memory_key' => 'private.passport_note',
+            'ai_context_allowed' => 0,
+        ]);
+    }
+
+    public function test_ai_endpoint_fails_closed_when_no_free_provider_is_enabled(): void
+    {
+        config(['sailor_ai.providers' => []]);
+
+        $this->postJson('/api/sailor/v1/ai/respond', [
+            'prompt' => 'Summarize my next action.',
+        ])->assertStatus(503)->assertJsonPath('error', 'ai_unavailable');
+    }
+
     public function test_recruitment_upsert_does_not_duplicate_the_same_employer_role_vessel(): void
     {
         $payload = [
