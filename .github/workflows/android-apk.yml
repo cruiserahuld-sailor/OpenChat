@@ -17,7 +17,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: sailor-one-android-${{ github.ref }}
+  group: sailor-one-android-debug-signing
   cancel-in-progress: true
 
 jobs:
@@ -39,6 +39,14 @@ jobs:
         uses: android-actions/setup-android@v4
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+
+      # Keep one stable debug signing key across builds so future APKs can update
+      # the installed app without forcing an uninstall and losing local SQLite data.
+      - name: Restore persistent debug signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: sailor-one-debug-keystore-v1
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
