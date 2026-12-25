@@ -137,7 +137,11 @@ public final class ChatActivity extends Activity {
                 runOnUiThread(()->{bubble("SAILOR ONE",safeReply,false);send.setEnabled(true);send.setText("SEND");});
             }
             @Override public void onFailure(Throwable error){
-                runOnUiThread(()->{bubble("CONNECTION ISSUE","The free Gemini service is unavailable or its quota has been reached. Try later; no paid upgrade will be enabled automatically.",false);send.setEnabled(true);send.setText("SEND");});
+                String detail=String.valueOf(error).toLowerCase(java.util.Locale.ROOT);
+                final String notice=(detail.contains("quota")||detail.contains("resource_exhausted")||detail.contains("429")||detail.contains("rate"))
+                    ? "Gemini's no-cost usage limit is temporarily exhausted. Your saved applications are safe. Wait for the limit to reset and try again. Sailor One will not ask you to buy a plan or enable billing."
+                    : "Gemini is temporarily unavailable (network or service issue). Check your connection and try again later. Your saved applications remain on this phone. No paid upgrade is required to keep using your tracker.";
+                runOnUiThread(()->{bubble("AI TEMPORARILY UNAVAILABLE",notice,false);send.setEnabled(true);send.setText("SEND");});
             }
         },MoreExecutors.directExecutor());
     }
