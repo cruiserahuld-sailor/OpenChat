@@ -128,6 +128,24 @@ class SailorMemoryController extends Controller
             : response()->json(['error' => 'Memory entry not found'], 404);
     }
 
+
+    public function applicationEvents(string $id): JsonResponse
+    {
+        $exists = DB::table('sailor_recruitment_applications')->where('id', $id)->exists();
+        if (!$exists) {
+            return response()->json(['error' => 'Application not found'], 404);
+        }
+
+        return response()->json([
+            'data' => DB::table('sailor_recruitment_events')
+                ->where('application_id', $id)
+                ->orderByDesc('occurred_at')
+                ->orderByDesc('created_at')
+                ->limit(200)
+                ->get(),
+        ], 200, ['Cache-Control' => 'no-store']);
+    }
+
     public function applications(): JsonResponse
     {
         return response()->json(['data' => DB::table('sailor_recruitment_applications')->orderByDesc('updated_at')->limit(250)->get()]);

@@ -144,6 +144,49 @@ class SailorMemoryApiTest extends TestCase
         ]))->assertOk()->assertJsonPath('data.status', 'applied');
     }
 
+
+    public function test_application_event_history_exposes_status_changes_and_evidence_source(): void
+    {
+        $base = [
+            'employer' => 'MSC Cruises',
+            'role' => 'Cruise Ambassador',
+            'status_basis' => 'user_reported',
+        ];
+
+        $created = $this->postJson('/api/sailor/v1/applications/upsert', array_merge($base, [
+            'status' => 'applied',
+            'notes' => 'Submission reported by the user.',
+        ]))->assertOk();
+
+        $applicationId = $created->json('data.id');
+
+        $this->postJson('/api/sailor/v1/applications/upsert', array_merge($base, [
+            'status' => 'interview',
+            'status_basis' => 'interview_invitation',
+            'last_evidence_at' => '2026-12-25T10:00:00Z',
+            'event_source_reference' => 'Recruitment email evidence reference',
+        ]))->assertOk()->assertJsonPath('data.status', 'interview');
+
+        $history = $this->getJson('/api/sailor/v1/applications/' . $applicationId . '/events')
+            ->assertOk()
+            ->assertHeader('Cache-Control', 'no-store');
+
+        $this->assertCount(2, $history->json('data'));
+        $this->assertSame('status_updated', $history->json('data.0.event_type'));
+        $this->assertSame('interview', $history->json('data.0.status'));
+        $this->assertSame('interview_invitation', $history->json('data.0.source_type'));
+        $this->assertSame('Recruitment email evidence reference', $history->json('data.0.source_reference'));
+        $this->assertSame('record_created', $history->json('data.1.event_type'));
+    }
+
+    public function test_application_event_history_returns_not_found_for_unknown_application(): void
+    {
+        $unknownId = (string) \\Illuminate\\Support\\Str::uuid();
+        $this->getJson('/api/sailor/v1/applications/' . $unknownId . '/events')
+            ->assertNotFound()
+            ->assertJsonPath('error', 'Application not found');
+    }
+
     public function test_ai_context_includes_only_explicitly_shared_application_records(): void
     {
         $this->postJson('/api/sailor/v1/applications/upsert', [

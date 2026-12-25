@@ -25,6 +25,7 @@ Route::prefix('sailor/v1')->middleware(['sailor.execution', 'throttle:30,1'])->g
     Route::post('/memory/{id}/archive', [SailorMemoryController::class, 'archiveMemory']);
     Route::get('/memory/{id}/history', [SailorMemoryController::class, 'memoryHistory']);
     Route::get('/applications', [SailorMemoryController::class, 'applications']);
+    Route::get('/applications/{id}/events', [SailorMemoryController::class, 'applicationEvents']);
     Route::post('/applications/upsert', [SailorMemoryController::class, 'upsertApplication']);
 
     Route::get('/ai/providers', [SailorMemoryController::class, 'providerStates']);
@@ -57,6 +58,7 @@ Route::prefix('sailor/v1/mobile')->middleware(['sailor.firebase.owner', 'throttl
     Route::post('/memory/{id}/archive', [SailorMemoryController::class, 'archiveMemory']);
     Route::get('/memory/{id}/history', [SailorMemoryController::class, 'memoryHistory']);
     Route::get('/applications', [SailorMemoryController::class, 'applications']);
+    Route::get('/applications/{id}/events', [SailorMemoryController::class, 'applicationEvents']);
     Route::post('/applications/upsert', [SailorMemoryController::class, 'upsertApplication']);
 
     Route::get('/ai/providers', [SailorMemoryController::class, 'providerStates']);
