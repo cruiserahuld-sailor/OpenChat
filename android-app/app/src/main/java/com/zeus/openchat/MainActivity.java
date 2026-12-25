@@ -53,7 +53,6 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
         db=new LocalDb(this);
-        android.content.SharedPreferences setup=getSharedPreferences("sailor_one_setup",MODE_PRIVATE);
         home();
     }
     private GradientDrawable shape(int color,int radius){GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(dp(radius));return g;}
