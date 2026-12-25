@@ -46,7 +46,7 @@ public final class MainActivity extends Activity {
         LinearLayout names=new LinearLayout(this);names.setOrientation(1);names.setPadding(dp(10),0,0,0);names.addView(label("SAILOR ONE",23,true,FG));names.addView(label("YOUR SHIP-JOINING WORKSPACE",9,true,MINT));brand.addView(names);page.addView(brand);
         TextView st=label(sub,13,false,MUTED);st.setPadding(0,dp(8),0,dp(14));page.addView(st);
         LinearLayout nav=new LinearLayout(this);nav.setGravity(Gravity.CENTER);nav.setPadding(0,dp(3),0,dp(12));
-        nav.addView(navBtn("HOME",this::home),new LinearLayout.LayoutParams(0,dp(46),1));
+        nav.addView(navBtn("CHAT",this::chat),new LinearLayout.LayoutParams(0,dp(46),1));\n        nav.addView(navBtn("HOME",this::home),new LinearLayout.LayoutParams(0,dp(46),1));
         nav.addView(navBtn("MY PIPELINE",this::records),new LinearLayout.LayoutParams(0,dp(46),1));
         nav.addView(navBtn("SAFETY",this::safety),new LinearLayout.LayoutParams(0,dp(46),1));page.addView(nav);
         View line=new View(this);line.setBackgroundColor(Color.rgb(36,82,63));page.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
@@ -55,7 +55,7 @@ public final class MainActivity extends Activity {
     private Button navBtn(String s,Runnable r){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextSize(10);b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);b.setTextColor(MINT);b.setBackground(shape(PANEL,10));b.setOnClickListener(v->r.run());return b;}
     private void card(String title,String detail){LinearLayout c=new LinearLayout(this);c.setOrientation(1);c.setPadding(dp(16),dp(15),dp(16),dp(15));c.setBackground(shape(PANEL,18));c.addView(label(title,16,true,FG));TextView d=label(detail,13,false,MUTED);d.setLineSpacing(dp(3),1f);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(7);c.addView(d,p);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.topMargin=dp(12);body.addView(c,cp);animate(c);}
     private void animate(View v){v.setAlpha(0f);v.setTranslationY(dp(9));v.animate().alpha(1f).translationY(0).setDuration(260).setInterpolator(new DecelerateInterpolator()).start();}
-    private void home(){
+    private void chat(){ startActivity(new Intent(this, ChatActivity.class)); }\n\n    private void home(){
         screen("One mission. Your next ship. Every action tracked.");
         LinearLayout hero=new LinearLayout(this);hero.setOrientation(1);hero.setPadding(dp(18),dp(19),dp(18),dp(19));hero.setBackground(shape(PANEL2,22));
         hero.addView(label("YOUR NEXT CHAPTER",10,true,MINT));TextView h=label("Get ship-ready.\nGet hired. Get onboard.",25,true,FG);h.setLineSpacing(dp(2),1f);LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,-2);hp.topMargin=dp(8);hero.addView(h,hp);
