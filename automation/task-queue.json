@@ -143,18 +143,25 @@
         "Employer/application matching",
         "Evidence-backed proposed updates"
       ],
-      "next_action": "Run backend CI and Gmail OAuth feature tests; fix any migration, route, state, scope, encryption or owner-gate failures. Then implement refresh-token lifecycle and read-only message sync with durable cursor and duplicate-safe ingestion. Do not enable until owner configures private Google OAuth settings, deployed HTTPS runtime and consents.",
+      "next_action": "Implement conservative employer/application matching and create evidence-backed review proposals from classified Gmail messages; wire Android connect/status/sync UI. Then owner supplies private Google OAuth web client settings, HTTPS backend runtime and explicit consent.",
       "evidence": {
         "design_document": "docs/gmail-readonly-oauth-design.md",
-        "implementation_commit": "32214846cb3eccddbc006206cd6caf06fd1b55ae",
-        "files": [
+        "backend_commit": "dabfb75b95714d84132d8ebb9dd69a969e1f5653",
+        "implementation_files": [
           "backend-server/app/Http/Controllers/SailorGmailOAuthController.php",
           "backend-server/database/migrations/2026_12_26_000007_create_sailor_gmail_oauth_tables.php",
+          "backend-server/database/migrations/2026_12_26_000008_add_gmail_sync_cursor.php",
           "backend-server/routes/api.php",
           "backend-server/tests/Feature/SailorGmailOAuthTest.php"
         ],
-        "implemented": "Owner-authenticated authorization start/status/disconnect; rate-limited callback; one-use 10-minute hashed owner-bound state; exact gmail.readonly scope; mailbox profile verification; encrypted refresh-token persistence; no sync or UI wiring.",
-        "validation": "Feature tests added; CI result not yet available. No live OAuth credentials, consent, or deployment."
+        "validation": {
+          "backend_server_tests_run_id": 51829577051,
+          "result": "success",
+          "tests": 59,
+          "assertions": 303
+        },
+        "implemented": "Owner-authenticated OAuth start/status/disconnect; rate-limited callback and sync; one-use 10-minute hashed state with atomic consumption and configured-owner binding; exact gmail.readonly scope; verified mailbox profile; encrypted refresh token; refresh-token revocation handling; bounded recent Primary-category recruitment metadata/snippet sync; duplicate-safe ingestion; no attachment fetch or message modification.",
+        "outstanding": "Employer/application matching and automatic evidence-backed proposals; Android UI wiring; private Google OAuth settings, deployed HTTPS backend, migrations on runtime and owner consent."
       }
     },
     {
@@ -191,6 +198,6 @@
       "job_application_submit"
     ],
     "evidence_retention_days": 30,
-    "note": "Gmail OAuth foundation is implemented on the development branch with tests added but CI validation pending. It is not live: owner must configure private Google OAuth settings and HTTPS backend, run migrations, and consent. Official shipboard discovery is also implemented but awaits an approved backend runtime; device and Firebase-console tasks remain blocked. Only bounded queue-integrity verification is executable."
+    "note": "Gmail backend OAuth and bounded read-only sync are implemented and backend server tests pass (59 tests, 303 assertions on dabfb75). This is not a live connection: private Google OAuth settings, HTTPS backend runtime, production migrations and owner consent are still required. Employer matching/proposals and Android UI wiring remain open. Official shipboard discovery code awaits an approved backend runtime; device and Firebase-console tasks remain blocked."
   }
 }
