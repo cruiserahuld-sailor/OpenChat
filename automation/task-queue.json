@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "project": "Sailor One",
+  "policy": {
+    "cost_ceiling_inr": 0,
+    "allow_merge": false,
+    "allow_production_deploy": false,
+    "allow_paid_services": false,
+    "require_explicit_approval_for_external_actions": true
+  },
+  "tasks": [
+    {
+      "id": "SO-001",
+      "title": "Verify current branch, PR and CI state",
+      "priority": 1,
+      "status": "in_progress",
+      "depends_on": [],
+      "acceptance": ["Head SHA and PR state verified", "Latest required checks identified", "No stale build presented as current"],
+      "next_action": "Inspect current branch and PR checks"
+    },
+    {
+      "id": "SO-002",
+      "title": "Validate Android app on a physical phone",
+      "priority": 1,
+      "status": "blocked_user_device_test",
+      "depends_on": ["SO-001"],
+      "acceptance": ["Install APK", "Create/edit/delete opportunity", "Restart persistence", "Chat transcript survives close/reopen", "Export local backup"],
+      "next_action": "Provide latest verified APK and phone test steps"
+    },
+    {
+      "id": "SO-003",
+      "title": "Complete Firebase identity recovery and backup round trip",
+      "priority": 1,
+      "status": "blocked_console_and_device",
+      "depends_on": ["SO-002"],
+      "acceptance": ["Anonymous sign-in tested", "Recovery limitation resolved or clearly documented", "Firestore rules verified", "Backup and restore round trip passes"],
+      "next_action": "Review account linking/recovery design and Firebase setup requirements"
+    },
+    {
+      "id": "SO-004",
+      "title": "Security and original OpenChat regression review",
+      "priority": 1,
+      "status": "pending",
+      "depends_on": ["SO-001"],
+      "acceptance": ["Review auth boundaries and secret exposure", "Document plaintext SQLite and App Check limitations", "Run original web workflow regression tests"],
+      "next_action": "Inspect PR diff and security-sensitive code"
+    },
+    {
+      "id": "SO-005",
+      "title": "Connect Android chat to backend provider router",
+      "priority": 2,
+      "status": "pending",
+      "depends_on": ["SO-003", "SO-004"],
+      "acceptance": ["UID-scoped backend access", "Provider secrets remain server-side", "Failover tested", "Memory survives provider changes"],
+      "next_action": "Design UID-scoped API migration"
+    },
+    {
+      "id": "SO-006",
+      "title": "Implement official-source shipboard job discovery",
+      "priority": 2,
+      "status": "pending",
+      "depends_on": ["SO-005"],
+      "acceptance": ["Official sources registry", "Evidence URL and checked timestamp", "Duplicate-safe upsert", "Run history and failure states", "Scheduled and manual scan"],
+      "next_action": "Build source registry and scan-run contract"
+    },
+    {
+      "id": "SO-007",
+      "title": "Implement Gmail read-only recruitment inbox",
+      "priority": 2,
+      "status": "pending",
+      "depends_on": ["SO-004"],
+      "acceptance": ["Read-only OAuth scope", "Gmail message ID dedupe", "Employer/application matching", "Evidence-backed proposed updates"],
+      "next_action": "Map Gmail OAuth flow and minimum scopes"
+    },
+    {
+      "id": "SO-008",
+      "title": "Implement approvals, daily command centre and notifications",
+      "priority": 3,
+      "status": "pending",
+      "depends_on": ["SO-006", "SO-007"],
+      "acceptance": ["Pending approvals visible", "Last/next run and logs visible", "Daily digest", "No auto-send or auto-submit"],
+      "next_action": "Define approval and automation run schemas"
+    }
+  ]
+}
