@@ -60,22 +60,73 @@ public final class MainActivity extends Activity {
     private Button btn(String s,boolean primary,Runnable r){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextSize(14);b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);b.setTextColor(primary?Color.rgb(4,28,19):MINT);b.setBackground(shape(primary?GREEN:PANEL2,14));b.setPadding(dp(12),dp(10),dp(12),dp(10));b.setMinHeight(dp(48));b.setOnClickListener(v->r.run());return b;}
     private void gap(int h){View v=new View(this);body.addView(v,new LinearLayout.LayoutParams(1,dp(h)));}
     private void screen(String sub){
-        ScrollView sv=new ScrollView(this);sv.setFillViewport(true);
-        LinearLayout page=new LinearLayout(this);page.setOrientation(1);page.setPadding(dp(18),dp(24),dp(18),dp(30));page.setBackgroundColor(BG);sv.addView(page);
-        LinearLayout brand=new LinearLayout(this);brand.setGravity(Gravity.CENTER_VERTICAL);
-        TextView logo=label("S",24,true,BG);logo.setGravity(Gravity.CENTER);logo.setBackground(shape(GREEN,13));brand.addView(logo,new LinearLayout.LayoutParams(dp(42),dp(42)));
-        LinearLayout names=new LinearLayout(this);names.setOrientation(1);names.setPadding(dp(10),0,0,0);names.addView(label("SAILOR ONE",23,true,FG));names.addView(label("YOUR SHIP-JOINING WORKSPACE",9,true,MINT));brand.addView(names);page.addView(brand);
-        TextView st=label(sub,13,false,MUTED);st.setPadding(0,dp(8),0,dp(14));page.addView(st);
-        LinearLayout nav=new LinearLayout(this);nav.setGravity(Gravity.CENTER);nav.setPadding(0,dp(3),0,dp(12));
-        nav.addView(navBtn("CHAT",this::chat),new LinearLayout.LayoutParams(0,dp(46),1));
-        nav.addView(navBtn("HOME",this::home),new LinearLayout.LayoutParams(0,dp(46),1));
-        nav.addView(navBtn("PIPELINE",this::records),new LinearLayout.LayoutParams(0,dp(46),1));
-        nav.addView(navBtn("EMAIL",this::emailActivity),new LinearLayout.LayoutParams(0,dp(46),1));
-        nav.addView(navBtn("SAFETY",this::safety),new LinearLayout.LayoutParams(0,dp(46),1));page.addView(nav);
-        View line=new View(this);line.setBackgroundColor(Color.rgb(36,82,63));page.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
-        body=page;setContentView(sv);
+        LinearLayout root=new LinearLayout(this);
+        root.setOrientation(1);
+        root.setBackgroundColor(BG);
+
+        ScrollView sv=new ScrollView(this);
+        sv.setFillViewport(true);
+        LinearLayout page=new LinearLayout(this);
+        page.setOrientation(1);
+        page.setPadding(dp(18),dp(22),dp(18),dp(26));
+        page.setBackgroundColor(BG);
+        sv.addView(page,new ScrollView.LayoutParams(-1,-2));
+
+        LinearLayout brand=new LinearLayout(this);
+        brand.setGravity(Gravity.CENTER_VERTICAL);
+        TextView logo=label("S",24,true,BG);
+        logo.setGravity(Gravity.CENTER);
+        logo.setBackground(shape(GREEN,13));
+        brand.addView(logo,new LinearLayout.LayoutParams(dp(42),dp(42)));
+        LinearLayout names=new LinearLayout(this);
+        names.setOrientation(1);
+        names.setPadding(dp(10),0,0,0);
+        names.addView(label("SAILOR ONE",23,true,FG));
+        names.addView(label("YOUR PERSONAL VOYAGE COMMAND CENTRE",9,true,MINT));
+        brand.addView(names);
+        page.addView(brand);
+
+        TextView st=label(sub,13,false,MUTED);
+        st.setPadding(0,dp(8),0,dp(8));
+        page.addView(st);
+        body=page;
+
+        LinearLayout bottomNav=new LinearLayout(this);
+        bottomNav.setGravity(Gravity.CENTER);
+        bottomNav.setPadding(dp(5),dp(5),dp(5),dp(5));
+        bottomNav.setBackgroundColor(PANEL);
+        bottomNav.addView(navBtn("HOME",this::home),new LinearLayout.LayoutParams(0,dp(54),1));
+        bottomNav.addView(navBtn("DISCOVER",this::discover),new LinearLayout.LayoutParams(0,dp(54),1));
+        bottomNav.addView(navBtn("PIPELINE",this::records),new LinearLayout.LayoutParams(0,dp(54),1));
+        bottomNav.addView(navBtn("INBOX",this::emailActivity),new LinearLayout.LayoutParams(0,dp(54),1));
+        bottomNav.addView(navBtn("ZEUS",this::chat),new LinearLayout.LayoutParams(0,dp(54),1));
+
+        root.addView(sv,new LinearLayout.LayoutParams(-1,0,1f));
+        View divider=new View(this);
+        divider.setBackgroundColor(Color.rgb(36,82,63));
+        root.addView(divider,new LinearLayout.LayoutParams(-1,dp(1)));
+        root.addView(bottomNav,new LinearLayout.LayoutParams(-1,dp(64)));
+        setContentView(root);
     }
-    private Button navBtn(String s,Runnable r){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextSize(10);b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);b.setTextColor(MINT);b.setBackground(shape(PANEL,10));b.setOnClickListener(v->r.run());return b;}
+    private Button navBtn(String s,Runnable r){
+        Button b=new Button(this);
+        b.setText(s);
+        b.setAllCaps(false);
+        b.setTextSize(10);
+        b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        b.setTextColor(MINT);
+        b.setBackground(shape(PANEL2,10));
+        b.setMinHeight(dp(48));
+        b.setOnClickListener(v->r.run());
+        return b;
+    }
+    private void discover(){
+        screen("Verified shipboard opportunities from official sources");
+        card("SOURCE INTEGRITY","A vacancy is shown only when the backend provides an employer, role and valid HTTPS source. Check the source date and requirements before saving.");
+        body.addView(btn("REFRESH VERIFIED JOB FEED",true,this::refreshJobFeed),new LinearLayout.LayoutParams(-1,dp(50)));
+        body.addView(btn("ADD OPPORTUNITY MANUALLY",false,this::add),new LinearLayout.LayoutParams(-1,dp(48)));
+        renderSavedJobFeed();
+    }
     private void card(String title,String detail){LinearLayout c=new LinearLayout(this);c.setOrientation(1);c.setPadding(dp(16),dp(15),dp(16),dp(15));c.setBackground(shape(PANEL,18));c.addView(label(title,16,true,FG));TextView d=label(detail,13,false,MUTED);d.setLineSpacing(dp(3),1f);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(7);c.addView(d,p);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.topMargin=dp(12);body.addView(c,cp);animate(c);}
     private void animate(View v){v.setAlpha(0f);v.setTranslationY(dp(9));v.animate().alpha(1f).translationY(0).setDuration(260).setInterpolator(new DecelerateInterpolator()).start();}
     private void chat(){ startActivity(new Intent(this, ChatActivity.class)); }
