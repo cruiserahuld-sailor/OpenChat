@@ -83,5 +83,6 @@ Route::prefix('sailor/v1/mobile')->middleware(['sailor.firebase.owner', 'throttl
     Route::post('/mail/proposals/{id}/reject', [SailorMailController::class, 'reject']);
     Route::get('/mail/oauth/start', [SailorGmailOAuthController::class, 'start']);
     Route::get('/mail/oauth/status', [SailorGmailOAuthController::class, 'status']);
+    Route::post('/mail/oauth/sync', [SailorGmailOAuthController::class, 'sync'])->middleware('throttle:5,1');
     Route::delete('/mail/oauth', [SailorGmailOAuthController::class, 'disconnect']);
 });
