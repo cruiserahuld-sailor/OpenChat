@@ -3,6 +3,7 @@
 use App\Http\Api\Controllers\MessageController;
 use App\Http\Controllers\SailorAiController;
 use App\Http\Controllers\SailorExecutionController;
+use App\Http\Controllers\SailorGmailOAuthController;
 use App\Http\Controllers\SailorMemoryController;
 use App\Http\Controllers\SailorMailController;
 use Illuminate\Http\Request;
@@ -11,6 +12,10 @@ use Illuminate\Support\Facades\Route;
 Route::post('chat/search', [MessageController::class, 'sendSearchRequest']);
 Route::get('chat/init', [MessageController::class, 'initChat']);
 Route::post('chat/send', [MessageController::class, 'sendChat']);
+
+// Google redirects here after consent. One-use state is validated and consumed server-side.
+Route::get('sailor/v1/mobile/mail/oauth/callback', [SailorGmailOAuthController::class, 'callback'])
+    ->middleware('throttle:10,1');
 
 // Existing private server-to-server endpoints remain protected by the server-only execution token.
 Route::prefix('sailor/v1')->middleware(['sailor.execution', 'throttle:30,1'])->group(function () {
@@ -43,8 +48,6 @@ Route::prefix('sailor/v1')->middleware(['sailor.execution', 'throttle:30,1'])->g
 });
 
 // Mobile API: Firebase ID token + configured single-owner UID are required.
-// These controllers intentionally use the single-user "primary" data partition.
-// Do not enable multi-user access without migrating every table to owner_uid scoping.
 Route::prefix('sailor/v1/mobile')->middleware(['sailor.firebase.owner', 'throttle:30,1'])->group(function () {
     Route::get('/session', function (Request $request) {
         return response()->json([
@@ -53,7 +56,6 @@ Route::prefix('sailor/v1/mobile')->middleware(['sailor.firebase.owner', 'throttl
         ], 200, ['Cache-Control' => 'no-store']);
     });
 
-    // Read and update the authenticated owner's personal Sailor One workspace.
     Route::get('/jobs', [SailorExecutionController::class, 'jobs']);
     Route::get('/actions/pending', [SailorExecutionController::class, 'pendingActions']);
     Route::post('/actions/application-pack', [SailorExecutionController::class, 'requestApplicationPack']);
@@ -79,4 +81,7 @@ Route::prefix('sailor/v1/mobile')->middleware(['sailor.firebase.owner', 'throttl
     Route::get('/mail/proposals', [SailorMailController::class, 'proposals']);
     Route::post('/mail/proposals/{id}/approve', [SailorMailController::class, 'approve']);
     Route::post('/mail/proposals/{id}/reject', [SailorMailController::class, 'reject']);
+    Route::get('/mail/oauth/start', [SailorGmailOAuthController::class, 'start']);
+    Route::get('/mail/oauth/status', [SailorGmailOAuthController::class, 'status']);
+    Route::delete('/mail/oauth', [SailorGmailOAuthController::class, 'disconnect']);
 });
