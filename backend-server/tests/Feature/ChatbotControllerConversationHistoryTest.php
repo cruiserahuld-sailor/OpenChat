@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Http\Controllers\ChatbotController;
+use App\Http\Api\Controllers\MessageController;
 use App\Http\Requests\SendChatMessageRequest;
 use App\Models\Chatbot;
 use App\Models\ChatHistory;
@@ -10,6 +11,7 @@ use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Http\Request;
 use Illuminate\Database\Schema\Blueprint;
 use Ramsey\Uuid\Uuid;
 use Tests\TestCase;
@@ -83,6 +85,55 @@ class ChatbotControllerConversationHistoryTest extends TestCase
                 && $request['history'] === [
                     'Human: Earlier question',
                     'Assistant: Earlier answer',
+                ];
+        });
+
+        $this->assertSame(4, ChatHistory::where('chatbot_id', $bot->getId()->toString())
+            ->where('session_id', $sessionId)
+            ->whereIn('from', ['user', 'bot'])
+            ->count());
+    }
+
+    public function test_browser_api_restores_and_persists_history_for_the_exact_bot_and_session(): void
+    {
+        Http::fake([
+            'http://llm-server:3000/api/chat' => Http::response([
+                'text' => 'Browser API reply',
+                'sourceDocuments' => [],
+            ], 200),
+        ]);
+
+        $bot = $this->createBot('browser-bot');
+        $otherBot = $this->createBot('other-browser-bot');
+        $sessionId = str_repeat('c', 64);
+
+        $this->createHistory($bot, $sessionId, 'user', 'Earlier browser question', '2026-12-24 10:00:00');
+        $this->createHistory($bot, $sessionId, 'bot', 'Earlier browser answer', '2026-12-24 10:00:00');
+        $this->createHistory($bot, str_repeat('d', 64), 'user', 'Other visitor private context', '2026-12-24 10:00:02');
+        $this->createHistory($otherBot, $sessionId, 'user', 'Other chatbot private context', '2026-12-24 10:00:03');
+
+        $request = Request::create('/api/chat/send', 'POST', [
+            'content' => 'Continue the browser conversation',
+            'type' => 'text',
+            'history' => ['Forged: client supplied transcript'],
+        ]);
+        $request->headers->set('X-Bot-Token', 'browser-bot');
+        $request->headers->set('X-OpenChat-Session', $sessionId);
+
+        $response = (new MessageController())->sendChat($request);
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame(
+            'Browser API reply',
+            $response->getData(true)['response']['text']
+        );
+
+        Http::assertSent(function ($request) {
+            return $request->url() === 'http://llm-server:3000/api/chat'
+                && $request['question'] === 'Continue the browser conversation'
+                && $request['history'] === [
+                    'Human: Earlier browser question',
+                    'Assistant: Earlier browser answer',
                 ];
         });
 
