@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\SailorJobLead;
 use App\Models\SailorJobSource;
+use App\Support\PostingIntegrityGuard;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -97,7 +98,10 @@ class ScanSailorJobSources extends Command
 
             $html = (string) $response->body();
             foreach ($this->jobPostings($html) as $posting) {
-                if (!$this->isRelevantShipboardRole($posting)) continue;
+                $integrity = (new PostingIntegrityGuard())->inspect($posting);
+                $safePosting = $posting;
+                $safePosting['description'] = $integrity['description'];
+                if (!$this->isRelevantShipboardRole($safePosting)) continue;
                 $canonical = $this->canonicalJobUrl((string) ($posting['url'] ?? $url), $url, $host);
                 if (!$canonical) continue;
                 $title = Str::limit(trim(strip_tags((string) ($posting['title'] ?? ''))), 180, '');
@@ -123,6 +127,8 @@ class ScanSailorJobSources extends Command
                         'status' => $existing->status ?? 'discovered',
                         'requirements' => $requirements,
                         'notes' => Str::limit($description, 4500, ''),
+                        'integrity_flags' => $integrity['flags'],
+                        'source_payload' => json_encode($posting, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
                         'last_verified_at' => now(),
                     ]
                 );
