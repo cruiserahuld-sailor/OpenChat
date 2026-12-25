@@ -4,6 +4,7 @@
     window.onload = function () {
         initializeChatWidget({
             token: "{{$bot->getToken()}}",
+            sessionId: @json($sessionId),
             isFullScreen: true
         })
     }
