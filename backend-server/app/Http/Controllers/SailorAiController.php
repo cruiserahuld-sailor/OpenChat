@@ -20,7 +20,7 @@ class SailorAiController extends Controller
         ]);
 
         $memoryQuery = DB::table('sailor_memory_entries')
-            ->where('owner_key', 'primary')->where('active', true);
+            ->where('owner_key', 'primary')->where('active', true)->where('ai_context_allowed', true);
         if (!empty($data['memory_categories'])) {
             $memoryQuery->whereIn('category', $data['memory_categories']);
         }
