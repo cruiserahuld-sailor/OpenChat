@@ -66,23 +66,32 @@ class SailorGmailOAuthController extends Controller
         $stateRow = DB::transaction(function () use ($state) {
             $row = DB::table('sailor_gmail_oauth_states')
                 ->where('state_hash', hash('sha256', $state))
-                ->lockForUpdate()
                 ->first();
 
             if (!$row || $row->consumed_at !== null || now()->greaterThanOrEqualTo($row->expires_at)) {
                 return null;
             }
 
-            DB::table('sailor_gmail_oauth_states')->where('id', $row->id)->update([
-                'consumed_at' => now(),
-                'updated_at' => now(),
-            ]);
+            // Conditional update makes state consumption one-use even where row locks are unsupported.
+            $consumed = DB::table('sailor_gmail_oauth_states')
+                ->where('id', $row->id)
+                ->whereNull('consumed_at')
+                ->where('expires_at', '>', now())
+                ->update([
+                    'consumed_at' => now(),
+                    'updated_at' => now(),
+                ]);
 
-            return $row;
+            return $consumed === 1 ? $row : null;
         });
 
         if (!$stateRow) {
             return $this->error('Gmail authorization state is invalid, expired, or already used.', 400);
+        }
+
+        $configuredOwnerUid = (string) config('firebase_auth.owner_uid', '');
+        if ($configuredOwnerUid === '' || !hash_equals($configuredOwnerUid, (string) $stateRow->owner_uid)) {
+            return $this->error('Gmail authorization owner no longer matches the configured account.', 403);
         }
 
         // Consume valid state even when the owner denies consent or Google omits a code.
