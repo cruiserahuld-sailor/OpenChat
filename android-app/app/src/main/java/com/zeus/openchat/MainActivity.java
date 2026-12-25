@@ -59,22 +59,6 @@ public final class MainActivity extends Activity {
         scheduleDailySavedFeedSync();
         home();
     }
-    private void scheduleDailySavedFeedSync(){
-        // This synchronises already-discovered backend leads; it does not crawl employer websites.
-        if(!new SailorApiClient().isConfigured()) return;
-        Constraints constraints=new Constraints.Builder()
-                .setRequiredNetworkType(NetworkType.CONNECTED)
-                .build();
-        PeriodicWorkRequest request=new PeriodicWorkRequest.Builder(
-                DailyJobRefreshWorker.class,24,TimeUnit.HOURS)
-                .setConstraints(constraints)
-                .build();
-        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
-                "sailor-one-daily-saved-feed-sync",
-                ExistingPeriodicWorkPolicy.KEEP,
-                request);
-    }
-
     private GradientDrawable shape(int color,int radius){GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(dp(radius));return g;}
     private TextView label(String s,int size,boolean bold,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;}
     private Button btn(String s,boolean primary,Runnable r){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextSize(14);b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);b.setTextColor(primary?Color.rgb(4,28,19):MINT);b.setBackground(shape(primary?GREEN:PANEL2,14));b.setPadding(dp(12),dp(10),dp(12),dp(10));b.setMinHeight(dp(48));b.setOnClickListener(v->r.run());return b;}
@@ -173,7 +157,7 @@ public final class MainActivity extends Activity {
         card("Next best move",db.count()==0?"Save your first genuine vacancy from an official cruise-line or retail employer portal. Add the source and application link so you can act quickly.":"Open My Pipeline, check the next follow-up, and move every live application to its correct stage.");
         body.addView(btn("OPEN MY APPLICATION PIPELINE",false,this::records),new LinearLayout.LayoutParams(-1,dp(50)));
         card("Your readiness checklist","Keep your CV, passport validity, CDC / STCW status, medical requirements and visa plan organised. Confirm current requirements and who pays before accepting an offer.");
-        card("Recruitment rule","₹0 recruitment fee. Never pay for placement, an interview or a guaranteed job. A saved lead is not verified until its employer and recruitment channel are checked.");
+        card("Recruitment rule","₹0 recruitment fee. Never pay for placement, an interview or a guaranteed job. A saved lead is not verified until its employer and recruitment channel are checked.");\n        body.addView(btn("ACCOUNT & SAFETY SETTINGS",false,this::safety),new LinearLayout.LayoutParams(-1,dp(46)));
         TextView foot=label("PRIVATE LOCAL MODE  ·  Your records stay on this phone.",10,true,MUTED);foot.setPadding(0,dp(16),0,0);body.addView(foot);
     }
     private void renderSavedJobFeed() {
@@ -413,7 +397,7 @@ public final class MainActivity extends Activity {
                 "Sailor One does not ship with a copy of anyone's mailbox or application history. Connect your own Gmail account through the secure, read-only flow to import recruitment evidence. No email is sent, deleted or modified.");
         card("CONNECTION STATUS",
                 "Live Gmail access is not configured until a secure HTTPS backend, owner authentication and your explicit Google consent are in place.");
-        body.addView(btn("CONNECT GMAIL · READ-ONLY",true,this::connectGmail),new LinearLayout.LayoutParams(-1,dp(50)));
+        body.addView(btn("CONNECT SECURE ACCOUNT",false,this::connectSecureAccount),new LinearLayout.LayoutParams(-1,dp(48)));\n        body.addView(btn("OPEN SAFETY & ACCOUNT SETTINGS",false,this::safety),new LinearLayout.LayoutParams(-1,dp(46)));\n        body.addView(btn("CONNECT GMAIL · READ-ONLY",true,this::connectGmail),new LinearLayout.LayoutParams(-1,dp(50)));
         body.addView(btn("CHECK GMAIL CONNECTION",false,this::checkGmailConnection),new LinearLayout.LayoutParams(-1,dp(48)));
         body.addView(btn("SYNC RECENT RECRUITMENT EMAILS",false,this::syncGmail),new LinearLayout.LayoutParams(-1,dp(48)));
         body.addView(btn("DISCONNECT GMAIL",false,this::confirmDisconnectGmail),new LinearLayout.LayoutParams(-1,dp(48)));
