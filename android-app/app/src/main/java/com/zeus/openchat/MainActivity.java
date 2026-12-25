@@ -243,12 +243,29 @@ public final class MainActivity extends Activity {
                     String detail="Current: "+item.optString("current_status","unknown")+"\nProposed: "+item.optString("proposed_status","unknown")
                             +"\nEvidence: "+item.optString("subject","Email")+" · confidence "+item.optString("confidence","n/a");
                     card(title,detail);
-                    if(!id.isEmpty()) body.addView(btn("APPROVE THIS STATUS UPDATE",false,()->approveMailProposal(user,id,target)),
-                            new LinearLayout.LayoutParams(-1,dp(46)));
+                    if(!id.isEmpty()) {
+                        body.addView(btn("APPROVE THIS STATUS UPDATE",false,()->approveMailProposal(user,id,target)),
+                                new LinearLayout.LayoutParams(-1,dp(46)));
+                        body.addView(btn("REJECT THIS PROPOSAL",false,()->rejectMailProposal(user,id,target)),
+                                new LinearLayout.LayoutParams(-1,dp(46)));
+                    }
                 }
             }
             @Override public void onError(String message) {
                 if (body == target) card("Review queue unavailable",message);
+            }
+        });
+    }
+
+    private void rejectMailProposal(FirebaseUser user,String proposalId,LinearLayout target) {
+        new SailorApiClient().rejectMailProposal(user,proposalId,new SailorApiClient.Callback() {
+            @Override public void onSuccess(JSONObject response) {
+                if(body!=target) return;
+                toast("Proposal rejected. Application history remains unchanged.");
+                loadMailReview(target);
+            }
+            @Override public void onError(String message) {
+                if(body==target) toast("Proposal was not rejected: "+message);
             }
         });
     }
