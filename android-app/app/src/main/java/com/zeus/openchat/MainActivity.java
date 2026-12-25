@@ -126,7 +126,30 @@ public final class MainActivity extends Activity {
         card("SOURCE INTEGRITY","A vacancy is shown only when the backend provides an employer, role and valid HTTPS source. Check the source date and requirements before saving.");
         body.addView(btn("REFRESH VERIFIED JOB FEED",true,this::refreshJobFeed),new LinearLayout.LayoutParams(-1,dp(50)));
         body.addView(btn("ADD OPPORTUNITY MANUALLY",false,this::add),new LinearLayout.LayoutParams(-1,dp(48)));
+        gap(8);
+        card("OFFICIAL SHIPBOARD CAREER PORTALS","These links open employer or onboard-retail career pages. They are source directories, not a claim that a vacancy is currently open. Check that each role is shipboard before applying.");
+        portal("Royal Caribbean Group","Shipboard careers · Hotel, Guest Services, excursions and other onboard departments.","https://careers.royalcaribbeangroup.com/ship/");
+        portal("MSC Cruises","Onboard careers · Hotel and other shipboard departments.","https://careers.msccruises.com/gb/en/msccruises/onboard-roles");
+        portal("Explora Journeys","Luxury onboard careers · Guest Services, Hotel Operations, Retail and destination experiences.","https://careers.msccruises.com/explorajourneys/gb/en/onboard-roles");
+        portal("Harding+","Shipboard retail vacancies · Sales Associate, jewellery, watches and retail management.","https://careers.hardingretail.com/Department/Shipboard");
+        portal("Starboard Cruise Services","Cruise retail careers · Use the careers centre to review current openings.","https://careersatsea-starboardcruise.icims.com/jobs/intro?mobile=true&needsRedirect=false");
+        portal("Park West Gallery","Cruise ship art careers · Auctioneer and onboard gallery opportunities.","https://parkwestcareers.com/");
         renderSavedJobFeed();
+    }
+
+    private void portal(String name,String detail,String url){
+        LinearLayout item=new LinearLayout(this);
+        item.setOrientation(1);
+        item.setPadding(dp(14),dp(12),dp(14),dp(12));
+        item.setBackground(shape(PANEL,15));
+        item.addView(label(name,15,true,FG));
+        TextView description=label(detail,12,false,MUTED);
+        description.setPadding(0,dp(5),0,dp(8));
+        item.addView(description);
+        item.addView(btn("OPEN OFFICIAL PORTAL",false,()->openHttpsUrl(url)),new LinearLayout.LayoutParams(-1,dp(44)));
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,-2);
+        params.topMargin=dp(8);
+        body.addView(item,params);
     }
     private void card(String title,String detail){LinearLayout c=new LinearLayout(this);c.setOrientation(1);c.setPadding(dp(16),dp(15),dp(16),dp(15));c.setBackground(shape(PANEL,18));c.addView(label(title,16,true,FG));TextView d=label(detail,13,false,MUTED);d.setLineSpacing(dp(3),1f);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(7);c.addView(d,p);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.topMargin=dp(12);body.addView(c,cp);animate(c);}
     private void animate(View v){v.setAlpha(0f);v.setTranslationY(dp(9));v.animate().alpha(1f).translationY(0).setDuration(260).setInterpolator(new DecelerateInterpolator()).start();}
