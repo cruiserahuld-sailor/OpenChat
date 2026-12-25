@@ -163,7 +163,7 @@ class SailorMailController extends Controller
                     'status' => $proposal->proposed_status,
                     'source_type' => $proposal->status_basis,
                     'source_reference' => 'Gmail evidence ' . $proposal->mail_evidence_id,
-                    'details' => 'Owner-approved Gmail status proposal.',
+                    'details' => json_encode(['reason' => 'Owner-approved Gmail status proposal.'], JSON_THROW_ON_ERROR),
                     'occurred_at' => $now,
                     'created_at' => $now,
                     'updated_at' => $now,
