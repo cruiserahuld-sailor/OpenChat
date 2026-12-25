@@ -7,6 +7,7 @@ import androidx.annotation.NonNull;
 import androidx.work.Worker;
 import androidx.work.WorkerParameters;
 
+import com.google.firebase.FirebaseApp;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 
@@ -33,12 +34,24 @@ public final class DailyJobRefreshWorker extends Worker {
     public Result doWork() {
         SharedPreferences prefs = getApplicationContext()
                 .getSharedPreferences("sailor_one_refresh", Context.MODE_PRIVATE);
+        prefs.edit().putLong("job_feed_last_attempt", System.currentTimeMillis()).apply();
         if (BuildConfig.SAILOR_API_BASE_URL == null || BuildConfig.SAILOR_API_BASE_URL.trim().isEmpty()) {
             prefs.edit().putString("job_feed_status", "backend_not_configured").apply();
             return Result.failure();
         }
 
-        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        if (FirebaseApp.getApps(getApplicationContext()).isEmpty()) {
+            prefs.edit().putString("job_feed_status", "firebase_not_configured").apply();
+            return Result.retry();
+        }
+
+        final FirebaseUser user;
+        try {
+            user = FirebaseAuth.getInstance(FirebaseApp.getInstance()).getCurrentUser();
+        } catch (IllegalStateException unavailable) {
+            prefs.edit().putString("job_feed_status", "firebase_unavailable").apply();
+            return Result.retry();
+        }
         if (user == null) {
             prefs.edit().putString("job_feed_status", "firebase_sign_in_required").apply();
             return Result.retry();
