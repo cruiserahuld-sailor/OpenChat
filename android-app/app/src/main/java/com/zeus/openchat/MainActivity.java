@@ -127,6 +127,8 @@ public final class MainActivity extends Activity {
         }while(c.moveToNext());c.close();
         gap(8);body.addView(btn("EXPORT MY BACKUP",false,this::exportBackup),new LinearLayout.LayoutParams(-1,dp(50)));
         gap(7);body.addView(btn("BACK UP TO MY PRIVATE CLOUD",false,this::confirmCloudBackup),new LinearLayout.LayoutParams(-1,dp(50)));
+        gap(7);body.addView(btn("RESTORE FROM MY PRIVATE CLOUD",false,this::restoreCloudBackup),new LinearLayout.LayoutParams(-1,dp(50)));
+        gap(7);body.addView(btn("RESTORE FROM MY PRIVATE CLOUD",false,this::restoreCloudBackup),new LinearLayout.LayoutParams(-1,dp(50)));
     }
     private void status(long id,String[] stages){new AlertDialog.Builder(this).setTitle("Move application to stage").setItems(stages,(d,n)->{db.status(id,stages[n]);records();}).show();}
     private void delete(long id){new AlertDialog.Builder(this).setTitle("Delete opportunity?").setMessage("This removes the record from this phone.").setNegativeButton("CANCEL",null).setPositiveButton("DELETE",(d,w)->{db.remove(id);records();}).show();}
@@ -154,7 +156,7 @@ public final class MainActivity extends Activity {
             return;
         }
         new AlertDialog.Builder(this).setTitle("Back up your pipeline to Firebase?")
-            .setMessage("This uploads your saved employer names, roles, application stages, dates, source/application links and notes to your private Firebase account. It does not upload chat transcripts or identity-document numbers. Anyone with access to your Firebase account can access this backup. Continue only if these notes are safe to store in your account.")
+            .setMessage("This uploads your saved employer names, roles, application stages, dates, source/application links and notes to your Firebase account. It does not upload chat transcripts or identity-document numbers. Anonymous sign-in may not be recoverable after app data is cleared or the app is reinstalled; do not rely on cloud backup alone. Keep a local JSON export too. Anyone with access to this Firebase account can access the backup.")
             .setNegativeButton("CANCEL",null)
             .setPositiveButton("BACK UP NOW",(dialog,which)->uploadCloudBackup(user))
             .show();
@@ -199,6 +201,64 @@ public final class MainActivity extends Activity {
         }catch(Exception error){
             toast("Could not prepare cloud backup. Your local records remain unchanged.");
         }
+    }
+    private void restoreCloudBackup(){
+        FirebaseUser user=FirebaseAuth.getInstance().getCurrentUser();
+        if(user==null){
+            new AlertDialog.Builder(this).setTitle("Connect your secure account first")
+                .setMessage("Sign in with the same Firebase account used when the backup was created.")
+                .setPositiveButton("OK",null).show();
+            return;
+        }
+        FirebaseFirestore.getInstance().document("users/"+user.getUid()+"/private/snapshot").get()
+            .addOnSuccessListener(snapshot->{
+                if(!snapshot.exists()){
+                    toast("No cloud backup was found for this account.");
+                    return;
+                }
+                String payload=snapshot.getString("payload");
+                if(payload==null||payload.getBytes(StandardCharsets.UTF_8).length>700*1024){
+                    toast("Cloud backup is missing or exceeds the supported size. Local records were not changed.");
+                    return;
+                }
+                try{
+                    JSONObject root=new JSONObject(payload);
+                    if(root.optInt("format_version",-1)!=1){
+                        toast("This backup version is not supported. Local records were not changed.");
+                        return;
+                    }
+                    JSONArray items=root.optJSONArray("opportunities");
+                    if(items==null||items.length()>5000){
+                        toast("Backup data is invalid or too large. Local records were not changed.");
+                        return;
+                    }
+                    for(int i=0;i<items.length();i++){
+                        JSONObject item=items.optJSONObject(i);
+                        if(item==null||item.optString("company").trim().isEmpty()||item.optString("role").trim().isEmpty()){
+                            toast("Backup contains an invalid opportunity. Local records were not changed.");
+                            return;
+                        }
+                    }
+                    new AlertDialog.Builder(this).setTitle("Replace local pipeline?")
+                        .setMessage("The cloud backup contains "+items.length()+" records. Restoring will replace every opportunity currently stored on this phone. Export a local backup first if you may need the current records. This restore does not change your cloud copy.")
+                        .setNegativeButton("CANCEL",null)
+                        .setPositiveButton("REPLACE LOCAL RECORDS",(dialog,which)->{
+                            try{
+                                db.replaceAll(items);
+                                toast("Cloud backup restored to this phone.");
+                                home();
+                            }catch(Exception error){
+                                toast("Restore failed. Please keep your local JSON backup.");
+                            }
+                        }).show();
+                }catch(Exception error){
+                    toast("Cloud backup could not be read. Local records were not changed.");
+                }
+            })
+            .addOnFailureListener(error->new AlertDialog.Builder(this)
+                .setTitle("Cloud restore unavailable")
+                .setMessage("Your local records were not changed. Check your connection, Firestore setup and sign-in account.")
+                .setPositiveButton("OK",null).show());
     }
     private void connectSecureAccount(){
         if(com.google.firebase.FirebaseApp.getApps(this).isEmpty()){
@@ -300,6 +360,31 @@ public final class MainActivity extends Activity {
         int countStatus(String s){Cursor c=getReadableDatabase().rawQuery("SELECT COUNT(*) FROM opportunities WHERE status=?",new String[]{s});c.moveToFirst();int n=c.getInt(0);c.close();return n;}
         int scalar(String q){Cursor c=getReadableDatabase().rawQuery(q,null);c.moveToFirst();int n=c.getInt(0);c.close();return n;}
         void status(long id,String s){ContentValues v=new ContentValues();v.put("status",s);getWritableDatabase().update("opportunities",v,"id=?",new String[]{String.valueOf(id)});}
+        void replaceAll(JSONArray items) throws Exception {
+            SQLiteDatabase database=getWritableDatabase();
+            database.beginTransaction();
+            try{
+                database.delete("opportunities",null,null);
+                for(int i=0;i<items.length();i++){
+                    JSONObject item=items.getJSONObject(i);
+                    ContentValues values=new ContentValues();
+                    values.put("company",item.getString("company").trim());
+                    values.put("role",item.getString("role").trim());
+                    values.put("department",item.optString("department",""));
+                    values.put("cruise_line",item.optString("cruise_line",""));
+                    values.put("location",item.optString("location",""));
+                    values.put("source_url",item.optString("source_url",""));
+                    values.put("apply_url",item.optString("apply_url",""));
+                    values.put("status",item.optString("status","Interested"));
+                    values.put("notes",item.optString("notes",""));
+                    values.put("created_at",item.optLong("created_at",System.currentTimeMillis()));
+                    database.insertOrThrow("opportunities",null,values);
+                }
+                database.setTransactionSuccessful();
+            }finally{
+                database.endTransaction();
+            }
+        }
         void remove(long id){getWritableDatabase().delete("opportunities","id=?",new String[]{String.valueOf(id)});}
     }
 }
