@@ -143,6 +143,7 @@ class SailorMemoryController extends Controller
             'vessel' => ['nullable', 'string', 'max:180'],
             'status' => ['required', 'in:interested,researching,registered,enquiry,applied,assessment,interview,offer,joining,hired,rejected,withdrawn'],
             'status_basis' => ['nullable', 'in:official_email,user_reported,portal_receipt,assessment_record,interview_invitation,offer_document,derived'],
+            'ai_context_allowed' => ['nullable', 'boolean'],
             'external_reference' => ['nullable', 'string', 'max:255'],
             'evidence_url' => ['nullable', 'url', 'max:2048'],
             'last_evidence_at' => ['nullable', 'date'],
@@ -163,6 +164,7 @@ class SailorMemoryController extends Controller
         $now = now();
         $record = collect($data)->except(['event_type', 'event_source_reference'])->all();
         $record['identity_hash'] = $identity;
+        $record['ai_context_allowed'] = $data['ai_context_allowed'] ?? ($existing->ai_context_allowed ?? false);
         $record['updated_at'] = $now;
         if (!$existing) $record['created_at'] = $now;
 
