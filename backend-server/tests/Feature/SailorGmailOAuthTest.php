@@ -24,6 +24,7 @@ class SailorGmailOAuthTest extends TestCase
             'services.google_gmail.client_id' => 'test-client-id',
             'services.google_gmail.client_secret' => 'test-client-secret',
             'services.google_gmail.redirect_uri' => 'https://sailor.example.test/api/sailor/v1/mobile/mail/oauth/callback',
+            'firebase_auth.owner_uid' => self::OWNER,
         ]);
     }
 
@@ -137,6 +138,19 @@ class SailorGmailOAuthTest extends TestCase
 
         $replay = $this->callGoogleCallback($query['state']);
         $this->assertSame(400, $replay->getStatusCode());
+    }
+
+    public function test_callback_rejects_state_if_configured_owner_has_changed(): void
+    {
+        $payload = $this->start();
+        parse_str((string) parse_url($payload['authorization_url'], PHP_URL_QUERY), $query);
+        config(['firebase_auth.owner_uid' => 'different-owner']);
+
+        Http::fake();
+        $response = $this->callGoogleCallback($query['state']);
+        $this->assertSame(403, $response->getStatusCode());
+        $this->assertSame(0, DB::table('sailor_gmail_connections')->count());
+        Http::assertNothingSent();
     }
 
     public function test_callback_rejects_expired_or_unknown_state_before_token_exchange(): void
