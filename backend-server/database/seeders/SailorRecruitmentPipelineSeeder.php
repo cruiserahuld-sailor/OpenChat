@@ -53,6 +53,7 @@ class SailorRecruitmentPipelineSeeder extends Seeder
                     'channel' => $channel,
                     'status' => $status,
                     'status_basis' => $basis,
+                    'ai_context_allowed' => true,
                     'notes' => $notes,
                     'next_action' => $nextAction,
                     'updated_at' => $now,
