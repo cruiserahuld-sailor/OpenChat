@@ -139,9 +139,18 @@ public final class MainActivity extends Activity {
             return "Daily on-device refresh is scheduled. First successful sync is pending a signed-in account and secure backend connection. External employer-site discovery is still separate.";
         }
         java.text.SimpleDateFormat format = new java.text.SimpleDateFormat("dd MMM yyyy, hh:mm a", java.util.Locale.getDefault());
+        String scanStatus = prefs.getString("job_scan_status", "not_reported");
+        String scanSummary = prefs.getString("job_scan_summary", "");
+        String scanFinished = prefs.getString("job_scan_finished_at", "");
+        String scanLine = "not_reported".equals(scanStatus)
+                ? "Backend discovery scan: no run history received yet."
+                : "Backend discovery scan: " + scanStatus + " · " + prefs.getInt("job_scan_sources_checked", 0)
+                    + " official sources · " + prefs.getInt("job_scan_new_jobs", 0) + " new jobs · " + scanFinished;
         return "Last saved-feed sync: " + format.format(new java.util.Date(last))
                 + " · " + prefs.getInt("job_feed_count", 0)
-                + " backend leads available. This sync checks saved backend leads; it is not yet a crawler of external career sites.";
+                + " backend leads available. " + scanLine
+                + (scanSummary.isEmpty() ? "" : "\\n" + scanSummary)
+                + "\\nThe phone sync reads backend leads; the backend scanner is a separate scheduled process.";
     }
 
     private void pipelineChart(){

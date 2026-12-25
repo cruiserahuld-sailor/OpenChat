@@ -20,8 +20,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Daily on-device synchronisation of already-discovered job leads from the
- * owner's secure Sailor One backend. This does not crawl public career sites.
+ * Daily on-device synchronisation of already-discovered job leads and the
+ * backend scan-run health record. It does not crawl public career sites.
  */
 public final class DailyJobRefreshWorker extends Worker {
     public DailyJobRefreshWorker(@NonNull Context context, @NonNull WorkerParameters params) {
@@ -100,14 +100,23 @@ public final class DailyJobRefreshWorker extends Worker {
 
         JSONArray idSnapshot = new JSONArray();
         for (String id : currentIds) idSnapshot.put(id);
-        prefs.edit()
+        JSONObject latestScan = payload.optJSONObject("latest_scan");
+        SharedPreferences.Editor editor = prefs.edit()
                 .putString("job_feed_json", payload.toString())
                 .putString("job_feed_ids", idSnapshot.toString())
                 .putInt("job_feed_count", leads.length())
                 .putLong("job_feed_last_success", System.currentTimeMillis())
                 .putString("job_feed_status", "success")
-                .putInt("job_feed_new_count", newlyAvailable)
-                .apply();
+                .putInt("job_feed_new_count", newlyAvailable);
+        if (latestScan != null) {
+            editor.putString("job_scan_status", latestScan.optString("status", "unknown"));
+            editor.putString("job_scan_started_at", latestScan.optString("started_at", ""));
+            editor.putString("job_scan_finished_at", latestScan.optString("finished_at", ""));
+            editor.putInt("job_scan_sources_checked", latestScan.optInt("sources_checked", 0));
+            editor.putInt("job_scan_new_jobs", latestScan.optInt("new_jobs", 0));
+            editor.putString("job_scan_summary", latestScan.optString("summary", ""));
+        }
+        editor.apply();
         return Result.success();
     }
 }

@@ -7,6 +7,7 @@ use App\Models\SailorJobLead;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -14,9 +15,14 @@ class SailorExecutionController extends Controller
 {
     public function jobs(): JsonResponse
     {
+        $latestScan = Schema::hasTable('sailor_job_scan_runs')
+            ? DB::table('sailor_job_scan_runs')->orderByDesc('started_at')->first()
+            : null;
+
         return response()->json([
             'data' => SailorJobLead::query()->latest()->limit(100)->get(),
-        ]);
+            'latest_scan' => $latestScan,
+        ], 200, ['Cache-Control' => 'no-store']);
     }
 
     public function storeJob(Request $request): JsonResponse
@@ -104,9 +110,7 @@ class SailorExecutionController extends Controller
 
         $result = DB::transaction(function () use ($action) {
             $locked = SailorActionRequest::query()->lockForUpdate()->findOrFail($action->id);
-            if ($locked->status !== 'pending_approval') {
-                return null;
-            }
+            if ($locked->status !== 'pending_approval') return null;
 
             $lead = SailorJobLead::query()->findOrFail($locked->input['job_lead_id']);
             $profile = trim($locked->input['candidate_profile']);
@@ -141,10 +145,7 @@ class SailorExecutionController extends Controller
             return $pack;
         });
 
-        if ($result === null) {
-            return response()->json(['error' => 'This action was already processed.'], 409);
-        }
-
+        if ($result === null) return response()->json(['error' => 'This action was already processed.'], 409);
         return response()->json(['data' => $action->fresh(), 'result' => $result]);
     }
 
@@ -157,7 +158,6 @@ class SailorExecutionController extends Controller
 
         $action->status = 'rejected';
         $action->save();
-
         return response()->json(['data' => $action]);
     }
 }

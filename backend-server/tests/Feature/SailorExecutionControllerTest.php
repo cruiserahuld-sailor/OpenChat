@@ -47,6 +47,22 @@ class SailorExecutionControllerTest extends TestCase
             $table->timestamps();
         });
 
+        Schema::create('sailor_job_scan_runs', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->string('source_set', 120);
+            $table->string('status', 24)->default('queued');
+            $table->unsignedInteger('sources_checked')->default(0);
+            $table->unsignedInteger('jobs_found')->default(0);
+            $table->unsignedInteger('new_jobs')->default(0);
+            $table->unsignedInteger('updated_jobs')->default(0);
+            $table->unsignedInteger('expired_jobs')->default(0);
+            $table->text('summary')->nullable();
+            $table->text('error_message')->nullable();
+            $table->timestamp('started_at')->nullable();
+            $table->timestamp('finished_at')->nullable();
+            $table->timestamps();
+        });
+
         Schema::create('sailor_action_requests', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->string('action_type', 64);
@@ -129,4 +145,31 @@ class SailorExecutionControllerTest extends TestCase
         $this->withHeaders($headers)->postJson('/api/sailor/v1/actions/' . $request['id'] . '/approve')
             ->assertStatus(409);
     }
+
+    public function test_job_feed_exposes_latest_discovery_scan_health(): void
+    {
+        $now = now();
+        DB::table('sailor_job_scan_runs')->insert([
+            'id' => (string) \Illuminate\Support\Str::uuid(),
+            'source_set' => 'official-cruise',
+            'status' => 'partial',
+            'sources_checked' => 3,
+            'jobs_found' => 2,
+            'new_jobs' => 1,
+            'updated_jobs' => 1,
+            'summary' => 'Three official sources checked; two shipboard postings found.',
+            'started_at' => $now,
+            'finished_at' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $this->withHeader('Authorization', 'Bearer ' . $this->token)
+            ->getJson('/api/sailor/v1/jobs')
+            ->assertOk()
+            ->assertJsonPath('latest_scan.status', 'partial')
+            ->assertJsonPath('latest_scan.sources_checked', 3)
+            ->assertJsonPath('latest_scan.new_jobs', 1);
+    }
+
 }
