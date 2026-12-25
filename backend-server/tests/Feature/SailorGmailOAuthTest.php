@@ -151,6 +151,85 @@ class SailorGmailOAuthTest extends TestCase
         Http::assertNothingSent();
     }
 
+    private function connectedMailbox(): void
+    {
+        DB::table('sailor_gmail_connections')->insert([
+            'id' => (string) \Illuminate\Support\Str::uuid(),
+            'owner_uid' => self::OWNER,
+            'mailbox_email' => 'rahul@example.com',
+            'refresh_token_encrypted' => Crypt::encryptString('refresh-token'),
+            'granted_scope' => self::SCOPE,
+            'connection_status' => 'connected',
+            'connected_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    public function test_sync_reads_bounded_metadata_and_snippets_and_deduplicates_repeated_scans(): void
+    {
+        $this->connectedMailbox();
+        Http::fake(function ($request) {
+            $url = $request->url();
+            if (str_contains($url, 'oauth2.googleapis.com/token')) {
+                return Http::response(['access_token' => 'ephemeral-access-token'], 200);
+            }
+            if (str_contains($url, '/messages/') && str_contains($url, 'format=metadata')) {
+                return Http::response([
+                    'id' => 'gmail-message-001',
+                    'threadId' => 'gmail-thread-001',
+                    'internalDate' => '1798281000000',
+                    'snippet' => 'Your application has been received.',
+                    'labelIds' => ['INBOX', 'UNREAD'],
+                    'payload' => ['headers' => [
+                        ['name' => 'From', 'value' => 'recruitment@example.com'],
+                        ['name' => 'Subject', 'value' => 'Application received'],
+                    ]],
+                ], 200);
+            }
+            if (str_contains($url, '/messages?')) {
+                return Http::response(['messages' => [['id' => 'gmail-message-001']], 'resultSizeEstimate' => 1], 200);
+            }
+            if (str_contains($url, '/profile')) {
+                return Http::response(['emailAddress' => 'rahul@example.com', 'historyId' => '987654'], 200);
+            }
+            return Http::response([], 404);
+        });
+
+        $controller = app(SailorGmailOAuthController::class);
+        $first = $controller->sync($this->ownerRequest());
+        $this->assertSame(200, $first->getStatusCode());
+        $firstBody = json_decode($first->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame(1, $firstBody['scanned']);
+        $this->assertSame(1, $firstBody['inserted']);
+        $this->assertFalse($firstBody['partial']);
+
+        $second = $controller->sync($this->ownerRequest());
+        $secondBody = json_decode($second->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame(0, $secondBody['inserted']);
+        $this->assertSame(1, DB::table('sailor_mail_evidence')->count());
+        $this->assertSame('application_acknowledgement', DB::table('sailor_mail_evidence')->value('classification'));
+        $this->assertSame('987654', DB::table('sailor_gmail_connections')->value('last_history_id'));
+        $this->assertNotNull(DB::table('sailor_gmail_connections')->value('last_synced_at'));
+
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'format=metadata'));
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), '/attachments/'));
+    }
+
+    public function test_invalid_refresh_token_requires_reconnection_without_advancing_sync(): void
+    {
+        $this->connectedMailbox();
+        Http::fake([
+            'oauth2.googleapis.com/token' => Http::response(['error' => 'invalid_grant'], 400),
+        ]);
+
+        $response = app(SailorGmailOAuthController::class)->sync($this->ownerRequest());
+        $this->assertSame(409, $response->getStatusCode());
+        $this->assertSame('reconnect_required', DB::table('sailor_gmail_connections')->value('connection_status'));
+        $this->assertNull(DB::table('sailor_gmail_connections')->value('last_synced_at'));
+        $this->assertSame(0, DB::table('sailor_mail_evidence')->count());
+    }
+
     public function test_status_and_disconnect_are_scoped_to_authenticated_owner(): void
     {
         DB::table('sailor_gmail_connections')->insert([
