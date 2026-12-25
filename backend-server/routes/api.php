@@ -2,7 +2,6 @@
 
 use App\Http\Api\Controllers\MessageController;
 use App\Http\Controllers\SailorExecutionController;
-use App\Http\Controllers\SailorAssistantController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -16,7 +15,6 @@ Route::get('chat/init', [MessageController::class, 'initChat']);
 Route::post('chat/send', [MessageController::class, 'sendChat']);
 
 Route::prefix('sailor/v1')->middleware(['sailor.execution', 'throttle:30,1'])->group(function () {
-    Route::post('/assistant/chat', [SailorAssistantController::class, 'chat']);
     Route::get('/jobs', [SailorExecutionController::class, 'jobs']);
     Route::post('/jobs', [SailorExecutionController::class, 'storeJob']);
     Route::get('/actions/pending', [SailorExecutionController::class, 'pendingActions']);
