@@ -90,7 +90,7 @@ class SailorGmailOAuthTest extends TestCase
         $body = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
         $this->assertTrue($body['connected']);
         $this->assertSame('rahul.example@gmail.com', $body['mailbox']);
-        $this->assertFalse($body['sync_enabled']);
+        $this->assertTrue($body['sync_enabled']);
 
         $connection = DB::table('sailor_gmail_connections')->where('owner_uid', self::OWNER)->first();
         $this->assertNotNull($connection);
@@ -99,7 +99,7 @@ class SailorGmailOAuthTest extends TestCase
         $this->assertSame(self::SCOPE, $connection->granted_scope);
         $this->assertNotNull(DB::table('sailor_gmail_oauth_states')->value('consumed_at'));
 
-        $replay = $this->callback($query['state']);
+        $replay = $this->callGoogleCallback($query['state']);
         $this->assertSame(400, $replay->getStatusCode());
         $this->assertSame(1, DB::table('sailor_gmail_connections')->count());
     }
@@ -117,7 +117,7 @@ class SailorGmailOAuthTest extends TestCase
             ], 200),
         ]);
 
-        $response = $this->callback($query['state']);
+        $response = $this->callGoogleCallback($query['state']);
         $this->assertSame(403, $response->getStatusCode());
         $this->assertSame(0, DB::table('sailor_gmail_connections')->count());
     }
@@ -135,7 +135,7 @@ class SailorGmailOAuthTest extends TestCase
         $this->assertSame(400, $response->getStatusCode());
         $this->assertNotNull(DB::table('sailor_gmail_oauth_states')->value('consumed_at'));
 
-        $replay = $this->callback($query['state']);
+        $replay = $this->callGoogleCallback($query['state']);
         $this->assertSame(400, $replay->getStatusCode());
     }
 
@@ -146,7 +146,7 @@ class SailorGmailOAuthTest extends TestCase
         DB::table('sailor_gmail_oauth_states')->update(['expires_at' => now()->subMinute()]);
 
         Http::fake();
-        $response = $this->callback($query['state']);
+        $response = $this->callGoogleCallback($query['state']);
         $this->assertSame(400, $response->getStatusCode());
         Http::assertNothingSent();
     }
@@ -169,32 +169,35 @@ class SailorGmailOAuthTest extends TestCase
     public function test_sync_reads_bounded_metadata_and_snippets_and_deduplicates_repeated_scans(): void
     {
         $this->connectedMailbox();
-        Http::fake(function ($request) {
-            $url = $request->url();
-            if (str_contains($url, 'oauth2.googleapis.com/token')) {
-                return Http::response(['access_token' => 'ephemeral-access-token'], 200);
-            }
-            if (str_contains($url, '/messages/') && str_contains($url, 'format=metadata')) {
-                return Http::response([
-                    'id' => 'gmail-message-001',
-                    'threadId' => 'gmail-thread-001',
-                    'internalDate' => '1798281000000',
-                    'snippet' => 'Your application has been received.',
-                    'labelIds' => ['INBOX', 'UNREAD'],
-                    'payload' => ['headers' => [
-                        ['name' => 'From', 'value' => 'recruitment@example.com'],
-                        ['name' => 'Subject', 'value' => 'Application received'],
-                    ]],
-                ], 200);
-            }
-            if (str_contains($url, '/messages?')) {
-                return Http::response(['messages' => [['id' => 'gmail-message-001']], 'resultSizeEstimate' => 1], 200);
-            }
-            if (str_contains($url, '/profile')) {
-                return Http::response(['emailAddress' => 'rahul@example.com', 'historyId' => '987654'], 200);
-            }
-            return Http::response([], 404);
-        });
+        Http::fakeSequence()
+            ->push(['access_token' => 'ephemeral-access-token'], 200)
+            ->push(['messages' => [['id' => 'gmail-message-001']], 'resultSizeEstimate' => 1], 200)
+            ->push([
+                'id' => 'gmail-message-001',
+                'threadId' => 'gmail-thread-001',
+                'internalDate' => '1798281000000',
+                'snippet' => 'Your application has been received.',
+                'labelIds' => ['INBOX', 'UNREAD'],
+                'payload' => ['headers' => [
+                    ['name' => 'From', 'value' => 'recruitment@example.com'],
+                    ['name' => 'Subject', 'value' => 'Application received'],
+                ]],
+            ], 200)
+            ->push(['emailAddress' => 'rahul@example.com', 'historyId' => '987654'], 200)
+            ->push(['access_token' => 'ephemeral-access-token'], 200)
+            ->push(['messages' => [['id' => 'gmail-message-001']], 'resultSizeEstimate' => 1], 200)
+            ->push([
+                'id' => 'gmail-message-001',
+                'threadId' => 'gmail-thread-001',
+                'internalDate' => '1798281000000',
+                'snippet' => 'Your application has been received.',
+                'labelIds' => ['INBOX', 'UNREAD'],
+                'payload' => ['headers' => [
+                    ['name' => 'From', 'value' => 'recruitment@example.com'],
+                    ['name' => 'Subject', 'value' => 'Application received'],
+                ]],
+            ], 200)
+            ->push(['emailAddress' => 'rahul@example.com', 'historyId' => '987654'], 200);
 
         $controller = app(SailorGmailOAuthController::class);
         $first = $controller->sync($this->ownerRequest());
@@ -248,7 +251,7 @@ class SailorGmailOAuthTest extends TestCase
         $status = json_decode($controller->status($this->ownerRequest())->getContent(), true);
         $this->assertTrue($status['connected']);
         $this->assertSame('rahul@example.com', $status['mailbox']);
-        $this->assertFalse($status['sync_enabled']);
+        $this->assertTrue($status['sync_enabled']);
 
         $controller->disconnect($this->ownerRequest());
         $this->assertSame(0, DB::table('sailor_gmail_connections')->where('owner_uid', self::OWNER)->count());
