@@ -640,7 +640,7 @@ public final class MainActivity extends Activity {
         Button detailsToggle=btn("SHOW OPTIONAL DETAILS",false,()->{
             boolean expanded=optional.getVisibility()==View.VISIBLE;
             optional.setVisibility(expanded?View.GONE:View.VISIBLE);
-            detailsToggleText(optional,expanded);
+            detailsToggle.setText(expanded?"SHOW OPTIONAL DETAILS":"HIDE OPTIONAL DETAILS");
         });
         body.addView(detailsToggle,new LinearLayout.LayoutParams(-1,dp(46)));
         body.addView(optional,new LinearLayout.LayoutParams(-1,-2));
@@ -664,7 +664,7 @@ public final class MainActivity extends Activity {
                 toast("This opportunity is already in your pipeline. No duplicate was added.");return;
             }
             db.insert(companyValue,roleValue,dept.getText().toString(),brand.getText().toString(),
-                    locationValue,sourceValue,applyValue,closing.getText().toString()+"\\n"+notes.getText().toString());
+                    locationValue,sourceValue,applyValue,closing.getText().toString()+"\n"+notes.getText().toString());
             toast("Saved locally. No application was submitted.");
             records();
         }),new LinearLayout.LayoutParams(-1,dp(50)));
@@ -684,21 +684,6 @@ public final class MainActivity extends Activity {
         field.setPadding(dp(12),dp(10),dp(12),dp(10));
         field.setMinHeight(dp(50));
         target.addView(field,new LinearLayout.LayoutParams(-1,dp(52)));
-    }
-
-    private void detailsToggleText(LinearLayout optional,boolean collapsed){
-        // Keep the optional section state obvious without moving or losing entered values.
-        View parent=(View)optional.getParent();
-        if(parent instanceof LinearLayout){
-            LinearLayout container=(LinearLayout)parent;
-            for(int i=0;i<container.getChildCount();i++){
-                View child=container.getChildAt(i);
-                if(child instanceof Button && "SHOW OPTIONAL DETAILS".contentEquals(((Button)child).getText())){
-                    ((Button)child).setText(collapsed?"SHOW OPTIONAL DETAILS":"HIDE OPTIONAL DETAILS");
-                    break;
-                }
-            }
-        }
     }
 
     private void records(){
