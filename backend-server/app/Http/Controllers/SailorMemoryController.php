@@ -38,7 +38,7 @@ class SailorMemoryController extends Controller
             'source_type' => ['nullable', 'in:user_confirmed,user_reported,email,official_source,derived'],
             'source_reference' => ['nullable', 'string', 'max:512'],
             'confidence' => ['nullable', 'numeric', 'min:0', 'max:1'],
-            'verified_at' => ['nullable', 'date'],
+            'verified_at' => ['nullable', 'date'],\n            'ai_context_allowed' => ['nullable', 'boolean'],
         ]);
 
         $now = now();
