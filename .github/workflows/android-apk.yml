@@ -60,7 +60,7 @@ jobs:
         shell: bash
         run: |
           set +e
-          for attempt in 1 2 3; do
+          for attempt in 1 2 3 4 5; do
             log_file="$(mktemp)"
             gradle --no-daemon --max-workers=2 testDebugUnitTest assembleDebug assemblePlayIntegrity assembleRelease --stacktrace 2>&1 | tee "$log_file"
             build_status=${PIPESTATUS[0]}
@@ -70,20 +70,20 @@ jobs:
               exit 0
             fi
 
-            if ! grep -Eqi 'HTTP 429|status code 429|Too Many Requests' "$log_file"; then
+            if ! grep -Eqi 'HTTP (429|502|503)|status code (429|502|503)|Too Many Requests|Bad Gateway|Service Unavailable' "$log_file"; then
               rm -f "$log_file"
               exit "$build_status"
             fi
 
             rm -f "$log_file"
-            if [ "$attempt" -lt 3 ]; then
-              wait_seconds=$((attempt * 20))
-              echo "Maven Central throttled dependency downloads (HTTP 429). Retrying in ${wait_seconds}s (attempt $((attempt + 1))/3)."
+            if [ "$attempt" -lt 5 ]; then
+              wait_seconds=$((attempt * 30))
+              echo "Maven repository temporarily throttled or unavailable. Retrying in ${wait_seconds}s (attempt $((attempt + 1))/5)."
               sleep "$wait_seconds"
             fi
           done
 
-          echo "Build stopped after three attempts due to repeated Maven HTTP 429 responses."
+          echo "Build stopped after five attempts due to repeated Maven repository throttling or availability errors."
           exit 1
 
       - name: Upload installable debug APK
