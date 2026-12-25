@@ -17,6 +17,7 @@ return new class extends Migration
             $table->string('vessel', 180)->nullable();
             $table->string('status', 40);
             $table->string('status_basis', 40)->default('user_reported');
+            $table->boolean('ai_context_allowed')->default(false);
             $table->string('external_reference', 255)->nullable();
             $table->text('evidence_url')->nullable();
             $table->timestamp('last_evidence_at')->nullable();
