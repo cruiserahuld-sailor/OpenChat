@@ -725,6 +725,7 @@ public final class MainActivity extends Activity {
             if(!apply.isEmpty())box.addView(label("APPLY  "+apply,10,true,MINT));
             LinearLayout actions=new LinearLayout(this);actions.setPadding(0,dp(8),0,0);
             actions.addView(btn("UPDATE STAGE",false,()->status(id,stages)),new LinearLayout.LayoutParams(-1,dp(46)));box.addView(actions);
+            box.addView(btn("VIEW STATUS HISTORY",false,()->showStatusHistory(id,company,role)),new LinearLayout.LayoutParams(-1,dp(44)));
             box.addView(btn("EDIT DETAILS",false,()->editOpportunity(id,company,role,dept,brand,loc,src,apply,notes)),
                     new LinearLayout.LayoutParams(-1,dp(44)));
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(11);body.addView(box,p);animate(box);
@@ -782,7 +783,26 @@ public final class MainActivity extends Activity {
                 }).create();
         dialog.show();
     }
-    private void status(long id,String[] stages){new AlertDialog.Builder(this).setTitle("Move application to stage").setItems(stages,(d,n)->{db.status(id,stages[n]);records();}).show();}
+    private void status(long id,String[] stages){new AlertDialog.Builder(this).setTitle("Move application to stage").setItems(stages,(d,n)->{if(db.status(id,stages[n]))toast("Application stage updated and recorded.");records();}).show();}
+
+    private void showStatusHistory(long id,String company,String role){
+        Cursor history=db.history(id);
+        StringBuilder details=new StringBuilder(company).append(" · ").append(role).append("\n\n");
+        if(!history.moveToFirst()) details.append("No status history is available for this record yet.");
+        else do{
+            String from=history.getString(history.getColumnIndexOrThrow("from_status"));
+            String to=history.getString(history.getColumnIndexOrThrow("to_status"));
+            long changed=history.getLong(history.getColumnIndexOrThrow("changed_at"));
+            String note=history.getString(history.getColumnIndexOrThrow("note"));
+            java.text.SimpleDateFormat format=new java.text.SimpleDateFormat("dd MMM yyyy, hh:mm a",java.util.Locale.getDefault());
+            details.append(from==null||from.isEmpty()?"Record created":from).append(" → ").append(to)
+                    .append("\n").append(format.format(new java.util.Date(changed)));
+            if(note!=null&&!note.isEmpty())details.append("\n").append(note);
+            details.append("\n\n");
+        }while(history.moveToNext());
+        history.close();
+        new AlertDialog.Builder(this).setTitle("Application status history").setMessage(details.toString()).setPositiveButton("CLOSE",null).show();
+    }
     private void safety(){
         screen("Protect your money, documents and joining plan");
         card("NON-NEGOTIABLE  ·  ₹0 FEES","Do not pay a recruiter or intermediary for placement, registration, interview, processing or a guaranteed job.");
@@ -1067,9 +1087,10 @@ public final class MainActivity extends Activity {
     }
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
     private static final class LocalDb extends SQLiteOpenHelper{
-        LocalDb(Activity a){super(a,"sailor_one_local.db",null,2);}
-        public void onCreate(SQLiteDatabase d){d.execSQL("CREATE TABLE opportunities(id INTEGER PRIMARY KEY AUTOINCREMENT,company TEXT NOT NULL,role TEXT NOT NULL,department TEXT,cruise_line TEXT,location TEXT,source_url TEXT,apply_url TEXT,status TEXT NOT NULL DEFAULT 'Interested',notes TEXT,created_at INTEGER NOT NULL)");}
-        public void onUpgrade(SQLiteDatabase d,int o,int n){}
+        LocalDb(Activity a){super(a,"sailor_one_local.db",null,3);}
+        public void onCreate(SQLiteDatabase d){d.execSQL("CREATE TABLE opportunities(id INTEGER PRIMARY KEY AUTOINCREMENT,company TEXT NOT NULL,role TEXT NOT NULL,department TEXT,cruise_line TEXT,location TEXT,source_url TEXT,apply_url TEXT,status TEXT NOT NULL DEFAULT 'Interested',notes TEXT,created_at INTEGER NOT NULL)");createHistoryTable(d);}
+        public void onUpgrade(SQLiteDatabase d,int o,int n){if(o<3){createHistoryTable(d);d.execSQL("INSERT INTO opportunity_status_history(opportunity_id,from_status,to_status,changed_at,note) SELECT id,NULL,status,created_at,'Baseline captured during upgrade; earlier stage-change dates were not available.' FROM opportunities");}}
+        private void createHistoryTable(SQLiteDatabase d){d.execSQL("CREATE TABLE IF NOT EXISTS opportunity_status_history(id INTEGER PRIMARY KEY AUTOINCREMENT,opportunity_id INTEGER NOT NULL,from_status TEXT,to_status TEXT NOT NULL,changed_at INTEGER NOT NULL,note TEXT,FOREIGN KEY(opportunity_id) REFERENCES opportunities(id) ON DELETE CASCADE)");d.execSQL("CREATE INDEX IF NOT EXISTS idx_opportunity_status_history_record_time ON opportunity_status_history(opportunity_id,changed_at,id)");}
         boolean hasDuplicate(String co,String ro,String lo,String so){
             Cursor existing=getReadableDatabase().rawQuery(
                     "SELECT 1 FROM opportunities WHERE lower(trim(company))=lower(trim(?)) AND lower(trim(role))=lower(trim(?)) AND lower(trim(COALESCE(location,'')))=lower(trim(?)) AND lower(trim(COALESCE(source_url,'')))=lower(trim(?)) LIMIT 1",
@@ -1090,12 +1111,13 @@ public final class MainActivity extends Activity {
             return getWritableDatabase().update("opportunities",values,"id=?",new String[]{String.valueOf(id)})==1;
         }
         void insert(String co,String ro,String de,String li,String lo,String so,String ap,String no){insertWithStatus(co,ro,de,li,lo,so,ap,no,"Interested");}
-        private void insertWithStatus(String co,String ro,String de,String li,String lo,String so,String ap,String no,String status){ContentValues v=new ContentValues();v.put("company",co.trim());v.put("role",ro.trim());v.put("department",de.trim());v.put("cruise_line",li.trim());v.put("location",lo.trim());v.put("source_url",so.trim());v.put("apply_url",ap.trim());v.put("status",status);v.put("notes",no.trim());v.put("created_at",System.currentTimeMillis());getWritableDatabase().insertOrThrow("opportunities",null,v);}
+        private void insertWithStatus(String co,String ro,String de,String li,String lo,String so,String ap,String no,String status){SQLiteDatabase database=getWritableDatabase();database.beginTransaction();try{long now=System.currentTimeMillis();ContentValues v=new ContentValues();v.put("company",co.trim());v.put("role",ro.trim());v.put("department",de.trim());v.put("cruise_line",li.trim());v.put("location",lo.trim());v.put("source_url",so.trim());v.put("apply_url",ap.trim());v.put("status",status);v.put("notes",no.trim());v.put("created_at",now);long id=database.insertOrThrow("opportunities",null,v);ContentValues event=new ContentValues();event.put("opportunity_id",id);event.putNull("from_status");event.put("to_status",status);event.put("changed_at",now);event.put("note","Initial stage recorded when this opportunity was saved.");database.insertOrThrow("opportunity_status_history",null,event);database.setTransactionSuccessful();}finally{database.endTransaction();}}
         Cursor all(){return getReadableDatabase().rawQuery("SELECT * FROM opportunities ORDER BY created_at DESC",null);}
         int count(){return scalar("SELECT COUNT(*) FROM opportunities");}
         int countStatus(String s){Cursor c=getReadableDatabase().rawQuery("SELECT COUNT(*) FROM opportunities WHERE status=?",new String[]{s});c.moveToFirst();int n=c.getInt(0);c.close();return n;}
         int scalar(String q){Cursor c=getReadableDatabase().rawQuery(q,null);c.moveToFirst();int n=c.getInt(0);c.close();return n;}
-        void status(long id,String s){ContentValues v=new ContentValues();v.put("status",s);getWritableDatabase().update("opportunities",v,"id=?",new String[]{String.valueOf(id)});}
+        boolean status(long id,String s){SQLiteDatabase database=getWritableDatabase();database.beginTransaction();try{Cursor current=database.rawQuery("SELECT status FROM opportunities WHERE id=?",new String[]{String.valueOf(id)});if(!current.moveToFirst()){current.close();return false;}String previous=current.getString(0);current.close();if(s.equals(previous)){database.setTransactionSuccessful();return false;}long now=System.currentTimeMillis();ContentValues values=new ContentValues();values.put("status",s);int changed=database.update("opportunities",values,"id=?",new String[]{String.valueOf(id)});if(changed!=1)return false;ContentValues event=new ContentValues();event.put("opportunity_id",id);event.put("from_status",previous);event.put("to_status",s);event.put("changed_at",now);event.put("note","Stage changed in the local Pipeline.");database.insertOrThrow("opportunity_status_history",null,event);database.setTransactionSuccessful();return true;}finally{database.endTransaction();}}
+        Cursor history(long id){return getReadableDatabase().rawQuery("SELECT from_status,to_status,changed_at,note FROM opportunity_status_history WHERE opportunity_id=? ORDER BY changed_at DESC,id DESC",new String[]{String.valueOf(id)});}
         int mergeFromBackup(JSONArray items) throws Exception {
             SQLiteDatabase database=getWritableDatabase();
             int added=0;
@@ -1127,7 +1149,8 @@ public final class MainActivity extends Activity {
                     values.put("status",validStatus?restoredStatus:"Interested");
                     values.put("notes",item.optString("notes",""));
                     values.put("created_at",item.optLong("created_at",System.currentTimeMillis()));
-                    database.insertOrThrow("opportunities",null,values);
+                    long restoredId=database.insertOrThrow("opportunities",null,values);
+                    ContentValues baseline=new ContentValues();baseline.put("opportunity_id",restoredId);baseline.putNull("from_status");baseline.put("to_status",validStatus?restoredStatus:"Interested");baseline.put("changed_at",item.optLong("created_at",System.currentTimeMillis()));baseline.put("note","Baseline imported from a local backup; earlier stage-change history was not included in that backup.");database.insertOrThrow("opportunity_status_history",null,baseline);
                     added++;
                 }
                 database.setTransactionSuccessful();
