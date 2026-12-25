@@ -24,7 +24,7 @@ This is the first step toward secure Android-to-backend communication. The Andro
 - Chat transcripts are not included.
 - Upload is limited to 700 KiB to stay below Firestore's single-document size ceiling.
 - The app keeps local records unchanged when upload or download fails.
-- The current Firestore rules restrict /users/{uid}/... to the authenticated matching UID and deny all other paths.
+- The current Firestore rules allow only the authenticated matching UID to read, delete, create or update users/{uid}/private/snapshot. They validate the snapshot schema, payload size, record count and server timestamp, and deny every other path.
 
 ## Important account recovery limitation
 
