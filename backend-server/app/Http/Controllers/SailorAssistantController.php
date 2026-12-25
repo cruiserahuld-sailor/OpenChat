@@ -18,7 +18,7 @@ class SailorAssistantController extends Controller
         ]);
 
         $apiKey = (string) config('openchat.gemini_api_key', '');
-        $model = (string) config('openchat.gemini_model', 'gemini-2.0-flash');
+        $model = (string) config('openchat.gemini_model', 'gemini-3-flash-preview');
         if ($apiKey === '') {
             return response()->json(['error' => 'AI is not configured on this server yet.'], 503);
         }
