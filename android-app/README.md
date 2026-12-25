@@ -1,38 +1,19 @@
-# Sailor One for Android
+## Sailor One — offline Android app
 
-This is the first Android client shell for the existing OpenChat application. It does not replace the Laravel application or MCP bridge.
+This is a local-first Android application. Its core features require no server, account, API key, cloud database, subscription or network permission.
 
-## Current scope
+### Offline features
+- Save cruise and onboard-retail opportunities on the device.
+- Store employer, role, department, cruise line, location, source URL, application URL and notes.
+- Track status from Interested through Hired.
+- Review recruitment-safety guidance for zero-fee hiring, official portals, RPSL checks, document privacy and offer verification.
+- Export saved opportunities to a JSON backup using Android's document picker.
 
-- Native Android launcher and Sailor One-branded connection screen.
-- Connects to a user-supplied private HTTPS OpenChat server.
-- Loads the existing responsive OpenChat dashboard in a locked-down WebView.
-- Uses the server's existing HTTP Basic dashboard authentication challenge.
-- Stores dashboard credentials encrypted at rest with an AES-GCM key held by Android Keystore.
-- Blocks cleartext HTTP, mixed content, file access, and navigation to a different origin.
+### Privacy
+Records are stored in a private SQLite database in app storage. The manifest does not request INTERNET permission. Uninstalling the app or clearing its storage deletes local records; export backups periodically and protect them because notes and links may be sensitive.
 
-## Requirements
+### Build and install
+GitHub Actions builds a debug APK. Download the sailor-one-android-debug-apk artifact from a successful run, extract the APK, open it on Android, and allow installation from that source if prompted. This is a private testing APK, not a Play Store release.
 
-The Android app is a client, not the server. A reachable HTTPS OpenChat deployment is required. The server must have:
-- The original Laravel backend, LLM service, database and vector store running.
-- `OPENCHAT_DASHBOARD_USER` and `OPENCHAT_DASHBOARD_PASSWORD` configured.
-- A valid TLS certificate and a reachable HTTPS hostname.
-- Any required model-provider credentials configured server-side.
-
-Do not expose the Laravel development server or Docker ports directly to the public internet. Do not use the repository's example database credentials in production.
-
-## Build
-
-The GitHub Actions workflow builds a debug APK when Android app files change. Download the `sailor-one-android-debug-apk` artifact from the successful workflow run. Debug APKs are for private testing and are not Play Store releases.
-
-## Install
-
-Download the APK on Android, open it, allow installation from that source if Android prompts, then launch Sailor One and enter the private HTTPS server address. Sign in when the dashboard authentication prompt appears.
-
-## Current limitations
-
-- This is an initial WebView client, not yet a fully native Compose redesign.
-- No server is bundled in the APK.
-- The APK cannot work until a private HTTPS OpenChat server exists.
-- Dashboard credentials are encrypted at rest with Android Keystore and can be reused for the same HTTPS origin. Execution API credentials are not yet collected by the Android client.
-- A signed release build, application icon, offline behaviour, push notifications, and device-level biometric unlock are not implemented yet.
+### Verification limitations
+Safety guidance is not an automated government-register lookup. Saved vacancies are not automatically verified. Check current official cruise-line careers pages and the Directorate General of Shipping before acting. Online research is intentionally not part of the offline core.
