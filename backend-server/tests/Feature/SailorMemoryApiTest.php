@@ -128,7 +128,7 @@ class SailorMemoryApiTest extends TestCase
             'ai_context_allowed' => true,
         ])->assertOk();
 
-        $router = \\Mockery::mock(FreeAiRouter::class);
+        $router = \Mockery::mock(FreeAiRouter::class);
         $router->shouldReceive('respond')
             ->once()
             ->withArgs(function ($prompt, $task) {
