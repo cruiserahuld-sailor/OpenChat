@@ -29,3 +29,17 @@ The backend needs a Google OAuth web client ID, client secret, exact redirect UR
 ## Validation gates
 
 Tests must cover state entropy/hash-only storage, expiry, replay rejection, owner binding, token-exchange failure, missing refresh token, exact-scope enforcement, encrypted-at-rest refresh token, mailbox verification, disconnect, rate limiting, and proof that no send/modify API is called. Until these pass and the owner completes consent, the app must continue to label Email Activity as a static snapshot rather than live sync.
+
+## Implemented backend authorization foundation
+
+The branch now includes a Laravel authorization foundation (not yet deployed or connected):
+
+- Owner-authenticated mobile endpoints: `GET /api/sailor/v1/mobile/mail/oauth/start`, `GET /api/sailor/v1/mobile/mail/oauth/status`, and `DELETE /api/sailor/v1/mobile/mail/oauth`.
+- Google callback: `GET /api/sailor/v1/mobile/mail/oauth/callback`; it is rate-limited and validates a one-use state hash that is bound to the Firebase owner UID.
+- State expires after 10 minutes and is consumed atomically, including when consent is denied.
+- Only the exact Gmail read-only scope is requested and accepted. The callback verifies the mailbox through Gmail's profile endpoint.
+- Refresh tokens are encrypted with Laravel `Crypt` before persistence. The access token is used only for mailbox verification and is not persisted.
+- Disconnect deletes the stored connection. Status explicitly reports that message sync is not enabled.
+- Configuration keys are documented in `.env.example`; no credentials are committed.
+
+Feature tests cover state hashing/expiry/replay/denial, scope enforcement, mailbox verification, encrypted refresh-token storage, status and disconnect. CI has not yet validated this implementation. Live sync, token refresh, mobile UI wiring, and owner consent remain outstanding. Do not call Gmail connected until the owner has configured a private Google OAuth web client, deployed HTTPS backend, run migrations, and completed consent.
