@@ -180,9 +180,31 @@ class SailorGmailOAuthTest extends TestCase
         ]);
     }
 
-    public function test_sync_reads_bounded_metadata_and_snippets_and_deduplicates_repeated_scans(): void
+    public function test_sync_reads_bounded_metadata_and_creates_only_strong_duplicate_safe_application_proposals(): void
     {
         $this->connectedMailbox();
+        $applicationId = (string) \Illuminate\Support\Str::uuid();
+        DB::table('sailor_recruitment_applications')->insert([
+            'id' => $applicationId,
+            'employer' => 'MSC Cruises',
+            'role' => 'Guest Service Agent',
+            'status' => 'registered',
+            'status_basis' => 'user_reported',
+            'identity_hash' => hash('sha256', $applicationId),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $otherApplicationId = (string) \Illuminate\Support\Str::uuid();
+        DB::table('sailor_recruitment_applications')->insert([
+            'id' => $otherApplicationId,
+            'employer' => 'MSC Cruises',
+            'role' => 'Bike Leader',
+            'status' => 'registered',
+            'status_basis' => 'user_reported',
+            'identity_hash' => hash('sha256', $otherApplicationId),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
         Http::fakeSequence()
             ->push(['access_token' => 'ephemeral-access-token'], 200)
             ->push(['messages' => [['id' => 'gmail-message-001']], 'resultSizeEstimate' => 1], 200)
@@ -193,8 +215,8 @@ class SailorGmailOAuthTest extends TestCase
                 'snippet' => 'Your application has been received.',
                 'labelIds' => ['INBOX', 'UNREAD'],
                 'payload' => ['headers' => [
-                    ['name' => 'From', 'value' => 'recruitment@example.com'],
-                    ['name' => 'Subject', 'value' => 'Application received'],
+                    ['name' => 'From', 'value' => 'recruitment@msccruises.com'],
+                    ['name' => 'Subject', 'value' => 'MSC Cruises - Guest Service Agent - Application received'],
                 ]],
             ], 200)
             ->push(['emailAddress' => 'rahul@example.com', 'historyId' => '987654'], 200)
@@ -226,6 +248,13 @@ class SailorGmailOAuthTest extends TestCase
         $this->assertSame(0, $secondBody['inserted']);
         $this->assertSame(1, DB::table('sailor_mail_evidence')->count());
         $this->assertSame('application_acknowledgement', DB::table('sailor_mail_evidence')->value('classification'));
+        $this->assertSame(1, DB::table('sailor_mail_proposals')->count());
+        $proposal = DB::table('sailor_mail_proposals')->first();
+        $this->assertSame($applicationId, $proposal->application_id);
+        $this->assertSame('applied', $proposal->proposed_status);
+        $this->assertSame('pending_review', $proposal->review_status);
+        $this->assertSame('registered', DB::table('sailor_recruitment_applications')->where('id', $applicationId)->value('status'));
+        $this->assertSame('registered', DB::table('sailor_recruitment_applications')->where('id', $otherApplicationId)->value('status'));
         $this->assertSame('987654', DB::table('sailor_gmail_connections')->value('last_history_id'));
         $this->assertNotNull(DB::table('sailor_gmail_connections')->value('last_synced_at'));
 
