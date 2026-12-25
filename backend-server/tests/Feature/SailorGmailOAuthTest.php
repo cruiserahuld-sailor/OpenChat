@@ -122,6 +122,23 @@ class SailorGmailOAuthTest extends TestCase
         $this->assertSame(0, DB::table('sailor_gmail_connections')->count());
     }
 
+    public function test_denied_consent_consumes_state_and_cannot_be_replayed(): void
+    {
+        $payload = $this->start();
+        parse_str((string) parse_url($payload['authorization_url'], PHP_URL_QUERY), $query);
+        $request = Request::create('/api/sailor/v1/mobile/mail/oauth/callback', 'GET', [
+            'state' => $query['state'],
+            'error' => 'access_denied',
+        ]);
+
+        $response = app(SailorGmailOAuthController::class)->callback($request);
+        $this->assertSame(400, $response->getStatusCode());
+        $this->assertNotNull(DB::table('sailor_gmail_oauth_states')->value('consumed_at'));
+
+        $replay = $this->callback($query['state']);
+        $this->assertSame(400, $replay->getStatusCode());
+    }
+
     public function test_callback_rejects_expired_or_unknown_state_before_token_exchange(): void
     {
         $payload = $this->start();
