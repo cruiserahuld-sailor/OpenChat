@@ -101,6 +101,7 @@ public final class MainActivity extends Activity {
         refreshParams.topMargin = dp(10);
         body.addView(btn("↻ REFRESH SAVED JOB FEED", false, this::refreshJobFeed), refreshParams);
         card("DAILY REFRESH STATUS", dailyRefreshStatus());LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(15);body.addView(hero,p);animate(hero);
+        renderSavedJobFeed();
         gap(7);
         body.addView(label("YOUR JOB SEARCH",17,true,FG));gap(2);
         LinearLayout stats=new LinearLayout(this);stats.setOrientation(0);
@@ -115,6 +116,115 @@ public final class MainActivity extends Activity {
         card("Recruitment rule","₹0 recruitment fee. Never pay for placement, an interview or a guaranteed job. A saved lead is not verified until its employer and recruitment channel are checked.");
         TextView foot=label("PRIVATE LOCAL MODE  ·  Your records stay on this phone.",10,true,MUTED);foot.setPadding(0,dp(16),0,0);body.addView(foot);
     }
+    private void renderSavedJobFeed() {
+        android.content.SharedPreferences prefs = getSharedPreferences("sailor_one_refresh", MODE_PRIVATE);
+        String raw = prefs.getString("job_feed_json", "");
+        if (raw.trim().isEmpty()) {
+            card("SAVED JOBS FEED", "No live backend leads have been downloaded. The feed will show verified source records here after the secure backend and official-source scanner are connected.");
+            return;
+        }
+        try {
+            JSONArray leads = new JSONObject(raw).optJSONArray("data");
+            if (leads == null || leads.length() == 0) {
+                card("SAVED JOBS FEED", "The last successful backend sync returned no job leads. Check the scan history and source coverage before assuming there are no vacancies.");
+                return;
+            }
+            card("SAVED JOBS FEED", leads.length() + " backend records received. Review the employer, role and source before saving an opportunity. A listing is not an application.");
+            int shown = 0;
+            for (int i = 0; i < leads.length() && shown < 10; i++) {
+                JSONObject lead = leads.optJSONObject(i);
+                if (lead == null) continue;
+                String company = lead.optString("company", "").trim();
+                String role = lead.optString("role", "").trim();
+                String location = lead.optString("location", "").trim();
+                String sourceUrl = lead.optString("source_url", "").trim();
+                String applyUrl = lead.optString("apply_url", "").trim();
+                if (company.isEmpty() || role.isEmpty() || !SailorApiConfig.isValidHttpsUrl(sourceUrl)) continue;
+
+                LinearLayout item = new LinearLayout(this);
+                item.setOrientation(1);
+                item.setPadding(dp(15), dp(14), dp(15), dp(14));
+                item.setBackground(shape(PANEL, 16));
+                item.addView(label(role, 16, true, FG));
+                item.addView(label(company, 13, true, MINT));
+                StringBuilder details = new StringBuilder();
+                if (!location.isEmpty()) details.append(location);
+                String department = lead.optString("department", "").trim();
+                if (!department.isEmpty()) {
+                    if (details.length() > 0) details.append(" · ");
+                    details.append(department);
+                }
+                String employment = lead.optString("employment_type", "").trim();
+                if (!employment.isEmpty()) {
+                    if (details.length() > 0) details.append("\n");
+                    details.append(employment);
+                }
+                String compensation = lead.optString("compensation", "").trim();
+                String currency = lead.optString("currency", "").trim();
+                if (!compensation.isEmpty()) {
+                    if (details.length() > 0) details.append("\n");
+                    details.append("Compensation: ");
+                    if (!currency.isEmpty()) details.append(currency).append(" ");
+                    details.append(compensation);
+                }
+                String verified = lead.optString("last_verified_at", "").trim();
+                if (!verified.isEmpty()) {
+                    if (details.length() > 0) details.append("\n");
+                    details.append("Source checked: ").append(verified);
+                }
+                JSONArray flags = lead.optJSONArray("integrity_flags");
+                if (flags != null && flags.length() > 0) {
+                    details.append("\nSource content warning: ").append(flags.length()).append(" integrity flag(s). Review carefully.");
+                }
+                TextView desc = label(details.toString(), 12, false, MUTED);
+                desc.setPadding(0, dp(7), 0, dp(7));
+                item.addView(desc);
+                item.addView(btn("SAVE TO MY PIPELINE", true, () -> {
+                    if (db.hasDuplicate(company, role, location, sourceUrl)) {
+                        toast("This job is already in your pipeline. No duplicate was added.");
+                        return;
+                    }
+                    String notes = "Imported from the Sailor One backend feed. Source last checked: "
+                            + (verified.isEmpty() ? "not reported" : verified)
+                            + (flags == null || flags.length() == 0 ? "" : "\nSource integrity flags require manual review.");
+                    db.insert(company, role, department, lead.optString("cruise_line", ""),
+                            location, sourceUrl, applyUrl, notes);
+                    toast("Job saved to your local pipeline. No application was submitted.");
+                    records();
+                }), new LinearLayout.LayoutParams(-1, dp(46)));
+                item.addView(btn("OPEN OFFICIAL SOURCE", false, () -> openHttpsUrl(sourceUrl)),
+                        new LinearLayout.LayoutParams(-1, dp(44)));
+                if (SailorApiConfig.isValidHttpsUrl(applyUrl)) {
+                    item.addView(btn("OPEN APPLICATION PAGE", false, () -> openHttpsUrl(applyUrl)),
+                            new LinearLayout.LayoutParams(-1, dp(44)));
+                }
+                LinearLayout.LayoutParams itemParams = new LinearLayout.LayoutParams(-1, -2);
+                itemParams.topMargin = dp(10);
+                body.addView(item, itemParams);
+                shown++;
+            }
+            if (shown == 0) {
+                card("SAVED JOBS FEED", "The backend returned records, but none had the required employer, role and valid HTTPS source fields. No unverified record was shown as a job.");
+            } else if (leads.length() > shown) {
+                card("MORE BACKEND LEADS", "Showing the first " + shown + " valid records. " + (leads.length() - shown) + " additional record(s) were not displayed in this dashboard view.");
+            }
+        } catch (Exception error) {
+            card("SAVED JOBS FEED", "The last backend response could not be read safely. Existing local applications remain unchanged.");
+        }
+    }
+
+    private void openHttpsUrl(String value) {
+        if (!SailorApiConfig.isValidHttpsUrl(value)) {
+            toast("This link is not a valid HTTPS address.");
+            return;
+        }
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(value)));
+        } catch (Exception error) {
+            toast("No browser is available to open this link.");
+        }
+    }
+
     private void refreshJobFeed() {
         android.content.SharedPreferences prefs = getSharedPreferences("sailor_one_refresh", MODE_PRIVATE);
         if (!new SailorApiClient().isConfigured()) {
