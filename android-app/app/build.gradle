@@ -37,6 +37,15 @@ android {
         release {
             minifyEnabled false
         }
+        // Sideload-only diagnostic variant: uses Play Integrity, but is signed with
+        // the persistent CI debug key so its certificate can be registered in Firebase.
+        // Do not distribute this as a production release.
+        playIntegrity {
+            initWith release
+            signingConfig signingConfigs.debug
+            matchingFallbacks = ['release']
+            versionNameSuffix '-appcheck'
+        }
     }
 
     compileOptions {
@@ -51,9 +60,10 @@ dependencies {
     implementation 'com.google.firebase:firebase-auth'
     implementation 'com.google.firebase:firebase-firestore'
 
-    // Never package the debug-token provider in production APKs.
+    // Keep attestation providers isolated by build variant.
     debugImplementation 'com.google.firebase:firebase-appcheck-debug'
     releaseImplementation 'com.google.firebase:firebase-appcheck-playintegrity'
+    playIntegrityImplementation 'com.google.firebase:firebase-appcheck-playintegrity'
 
     implementation 'com.google.guava:guava:31.0.1-android'
     implementation 'org.reactivestreams:reactive-streams:1.0.4'
