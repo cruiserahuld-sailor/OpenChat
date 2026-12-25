@@ -191,7 +191,9 @@ class SailorMemoryController extends Controller
                 ['identity_hash' => $identity], array_merge(['id' => $id], $record)
             );
 
-            if (!$existing || $oldStatus !== $effectiveStatus || !empty($data['event_type']) || !empty($data['evidence_url'])) {
+            // Preserve an audit event even when a stale requested status is deliberately rejected.
+            if (!$existing || $oldStatus !== $effectiveStatus || $requestedStatus !== $effectiveStatus
+                || !empty($data['event_type']) || !empty($data['evidence_url'])) {
                 DB::table('sailor_recruitment_events')->insert([
                     'id' => (string) Str::uuid(),
                     'application_id' => $id,
