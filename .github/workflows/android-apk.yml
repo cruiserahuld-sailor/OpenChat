@@ -18,7 +18,9 @@ permissions:
 
 concurrency:
   group: sailor-one-android-debug-signing
-  cancel-in-progress: true
+  # Serialize builds to protect the shared debug-keystore cache, but queue
+  # the second build instead of cancelling a valid push/PR verification.
+  cancel-in-progress: false
 
 jobs:
   build-debug-apk:
