@@ -100,7 +100,7 @@ class SailorMemoryApiTest extends TestCase
             'category' => 'private',
             'content' => ['note' => 'must stay private'],
             'source_type' => 'user_reported',
-        ])->assertOk()->assertJsonPath('data.ai_context_allowed', false);
+        ])->assertOk()->assertJsonPath('data.ai_context_allowed', 0);
 
         $this->assertDatabaseHas('sailor_memory_entries', [
             'memory_key' => 'private.passport_note',
