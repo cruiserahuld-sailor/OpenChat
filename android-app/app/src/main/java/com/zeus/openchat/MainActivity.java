@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ContentValues;
 import android.content.Intent;
+import android.net.Uri;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
@@ -215,7 +216,11 @@ public final class MainActivity extends Activity {
         card("Park West Gallery · Shipboard Sales","Recruiter replied · 24 Dec 2026. Applicants must use the employer's ATS. This reply is not proof that an application was submitted.");
         card("ROHI Global Services · Guest Relations","Interview recorded in your tracker for 10 May 2027 at 10:00 AM. An earlier-slot request was sent on 21 Dec 2026.");
         card("Air Borne Recruiting · Candidate registration","Registration acknowledgement found · 20 Dec 2026. This is a recruiter registration, not a confirmed employer application.");
-        card("Live sync status","Gmail OAuth is not connected in this Android build yet. The secure backend now supports duplicate-safe message evidence and owner-reviewed application updates. Until Google grants read-only Gmail access, this remains a snapshot.");
+        card("Live sync status","The backend now supports owner-authorised Gmail read-only connection and recent recruitment-mail sync. Connect only after the private HTTPS backend is configured. Your existing snapshot remains available offline.");
+        body.addView(btn("CONNECT GMAIL · READ-ONLY",true,this::connectGmail),new LinearLayout.LayoutParams(-1,dp(50)));
+        body.addView(btn("CHECK GMAIL CONNECTION",false,this::checkGmailConnection),new LinearLayout.LayoutParams(-1,dp(48)));
+        body.addView(btn("SYNC RECENT RECRUITMENT EMAILS",false,this::syncGmail),new LinearLayout.LayoutParams(-1,dp(48)));
+        body.addView(btn("DISCONNECT GMAIL",false,this::confirmDisconnectGmail),new LinearLayout.LayoutParams(-1,dp(48)));
         LinearLayout reviewTarget = body;
         Button refreshReview = btn("REFRESH MAIL EVIDENCE & REVIEW QUEUE", false, () -> {});
         reviewTarget.addView(refreshReview, new LinearLayout.LayoutParams(-1, dp(50)));
@@ -228,6 +233,99 @@ public final class MainActivity extends Activity {
             loadMailReview(reviewTarget);
         });
         loadMailReview(reviewTarget);
+    }
+
+    private FirebaseUser gmailUser() {
+        if (FirebaseApp.getApps(this).isEmpty()) {
+            toast("Firebase is not configured on this build.");
+            return null;
+        }
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        if (user == null) toast("Sign in to your private Sailor One workspace first.");
+        return user;
+    }
+
+    private void connectGmail() {
+        SailorApiClient api = new SailorApiClient();
+        if (!api.isConfigured()) {
+            toast("Secure HTTPS backend URL is not configured. Offline email snapshot remains available.");
+            return;
+        }
+        FirebaseUser user = gmailUser();
+        if (user == null) return;
+        api.getGmailOAuthStart(user, new SailorApiClient.Callback() {
+            @Override public void onSuccess(JSONObject response) {
+                String url = response.optString("authorization_url", "");
+                if (url.isEmpty() || !url.startsWith("https://accounts.google.com/")) {
+                    toast("Backend did not return a valid Google authorization link.");
+                    return;
+                }
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                    toast("Complete Google consent in your browser, then return here and check connection status.");
+                } catch (Exception error) {
+                    toast("Could not open the secure Google consent page.");
+                }
+            }
+            @Override public void onError(String message) { toast(message); }
+        });
+    }
+
+    private void checkGmailConnection() {
+        FirebaseUser user = gmailUser();
+        if (user == null) return;
+        new SailorApiClient().getGmailOAuthStatus(user, new SailorApiClient.Callback() {
+            @Override public void onSuccess(JSONObject response) {
+                if (body == null) return;
+                String status = response.optString("status", "unknown");
+                String mailbox = response.optString("mailbox", "Not connected");
+                String lastSync = response.optString("last_synced_at", "Never");
+                card("GMAIL CONNECTION", "Status: " + status + "\nMailbox: " + mailbox
+                        + "\nLast sync: " + lastSync
+                        + "\nPermission: " + response.optString("scope", "Not granted"));
+            }
+            @Override public void onError(String message) { toast(message); }
+        });
+    }
+
+    private void syncGmail() {
+        FirebaseUser user = gmailUser();
+        if (user == null) return;
+        LinearLayout target = body;
+        new SailorApiClient().syncGmail(user, new SailorApiClient.Callback() {
+            @Override public void onSuccess(JSONObject response) {
+                if (body != target) return;
+                String summary = "Scanned: " + response.optInt("scanned")
+                        + " · New: " + response.optInt("inserted")
+                        + " · Failed: " + response.optInt("failed")
+                        + "\nPartial: " + response.optBoolean("partial");
+                card("GMAIL SYNC RESULT", summary);
+                toast("Gmail evidence sync completed. No email was sent or modified.");
+                emailActivity();
+            }
+            @Override public void onError(String message) {
+                if (body == target) card("GMAIL SYNC NOT COMPLETED", message);
+            }
+        });
+    }
+
+    private void confirmDisconnectGmail() {
+        new AlertDialog.Builder(this)
+                .setTitle("Disconnect Gmail?")
+                .setMessage("This removes the encrypted refresh token from the Sailor One backend. Existing imported email evidence remains in your tracker.")
+                .setPositiveButton("DISCONNECT", (dialog, which) -> {
+                    FirebaseUser user = gmailUser();
+                    if (user == null) return;
+                    new SailorApiClient().disconnectGmail(user, new SailorApiClient.Callback() {
+                        @Override public void onSuccess(JSONObject response) {
+                            toast("Gmail disconnected. Existing evidence was preserved.");
+                            emailActivity();
+                        }
+                        @Override public void onError(String message) { toast(message); }
+                    });
+                })
+                .setNegativeButton("CANCEL", null)
+                .show();
     }
 
     private void loadMailReview(LinearLayout target) {
