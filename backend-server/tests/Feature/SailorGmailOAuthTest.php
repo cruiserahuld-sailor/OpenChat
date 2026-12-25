@@ -41,7 +41,7 @@ class SailorGmailOAuthTest extends TestCase
         return json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
     }
 
-    private function callback(string $state, string $code = 'authorization-code')
+    private function callGoogleCallback(string $state, string $code = 'authorization-code')
     {
         $request = Request::create('/api/sailor/v1/mobile/mail/oauth/callback', 'GET', [
             'state' => $state,
@@ -85,7 +85,7 @@ class SailorGmailOAuthTest extends TestCase
             ], 200),
         ]);
 
-        $response = $this->callback($query['state']);
+        $response = $this->callGoogleCallback($query['state']);
         $this->assertSame(200, $response->getStatusCode());
         $body = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
         $this->assertTrue($body['connected']);
