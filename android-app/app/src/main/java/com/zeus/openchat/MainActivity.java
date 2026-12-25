@@ -1041,7 +1041,37 @@ public final class MainActivity extends Activity {
         startActivityForResult(intent,RESTORE_BACKUP);
     }
     private void exportBackup(){
-        try{JSONArray arr=new JSONArray();Cursor c=db.all();while(c.moveToNext()){JSONObject o=new JSONObject();String[] cols={"id","company","role","department","cruise_line","location","source_url","apply_url","status","notes","created_at"};for(String k:cols)o.put(k,c.getString(c.getColumnIndexOrThrow(k)));arr.put(o);}c.close();JSONObject root=new JSONObject();root.put("app","Sailor One");root.put("format_version",1);root.put("opportunities",arr);backupJson=root.toString(2);
+        try{
+            JSONArray arr=new JSONArray();
+            JSONArray historyItems=new JSONArray();
+            Cursor c=db.all();
+            while(c.moveToNext()){
+                long opportunityId=c.getLong(c.getColumnIndexOrThrow("id"));
+                JSONObject o=new JSONObject();
+                String[] cols={"id","company","role","department","cruise_line","location","source_url","apply_url","status","notes","created_at"};
+                for(String k:cols)o.put(k,c.getString(c.getColumnIndexOrThrow(k)));
+                arr.put(o);
+                Cursor history=db.history(opportunityId);
+                while(history.moveToNext()){
+                    JSONObject event=new JSONObject();
+                    event.put("opportunity_id",opportunityId);
+                    int fromIndex=history.getColumnIndexOrThrow("from_status");
+                    if(history.isNull(fromIndex))event.put("from_status",JSONObject.NULL);else event.put("from_status",history.getString(fromIndex));
+                    event.put("to_status",history.getString(history.getColumnIndexOrThrow("to_status")));
+                    event.put("changed_at",history.getLong(history.getColumnIndexOrThrow("changed_at")));
+                    int noteIndex=history.getColumnIndexOrThrow("note");
+                    event.put("note",history.isNull(noteIndex)?"":history.getString(noteIndex));
+                    historyItems.put(event);
+                }
+                history.close();
+            }
+            c.close();
+            JSONObject root=new JSONObject();
+            root.put("app","Sailor One");
+            root.put("format_version",2);
+            root.put("opportunities",arr);
+            root.put("status_history",historyItems);
+            backupJson=root.toString(2);
             Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("application/json");i.putExtra(Intent.EXTRA_TITLE,"sailor-one-backup.json");startActivityForResult(i,BACKUP);
         }catch(Exception e){toast("Could not prepare backup.");}
     }
@@ -1068,15 +1098,26 @@ public final class MainActivity extends Activity {
                 }
                 JSONObject root=new JSONObject(output.toString("UTF-8"));
                 JSONArray items=root.optJSONArray("opportunities");
-                if(root.optInt("format_version",-1)!=1||items==null||items.length()>5000)
+                int formatVersion=root.optInt("format_version",-1);
+                JSONArray historyItems=root.optJSONArray("status_history");
+                if((formatVersion!=1&&formatVersion!=2)||items==null||items.length()>5000||(formatVersion==2&&historyItems==null)|| (historyItems!=null&&historyItems.length()>50000))
                     throw new IllegalArgumentException("Unsupported or invalid backup");
                 for(int i=0;i<items.length();i++){
                     JSONObject item=items.optJSONObject(i);
                     if(item==null||item.optString("company").trim().isEmpty()||item.optString("role").trim().isEmpty())
                         throw new IllegalArgumentException("Backup contains an invalid application");
                 }
-                int added=db.mergeFromBackup(items);
-                toast(added+" missing records imported. Existing applications were preserved.");
+                if(historyItems!=null){
+                    for(int i=0;i<historyItems.length();i++){
+                        JSONObject event=historyItems.optJSONObject(i);
+                        if(event==null||event.optString("opportunity_id","").trim().isEmpty()
+                                ||event.optString("to_status","").trim().isEmpty()
+                                ||event.optLong("changed_at",0L)<=0L)
+                            throw new IllegalArgumentException("Backup contains invalid status history");
+                    }
+                }
+                int added=db.mergeFromBackup(items,historyItems);
+                toast(added+" missing records imported with available stage history. Existing applications were preserved.");
                 records();
             }catch(Exception error){
                 new AlertDialog.Builder(this).setTitle("Backup import stopped safely")
@@ -1118,9 +1159,11 @@ public final class MainActivity extends Activity {
         int scalar(String q){Cursor c=getReadableDatabase().rawQuery(q,null);c.moveToFirst();int n=c.getInt(0);c.close();return n;}
         boolean status(long id,String s){SQLiteDatabase database=getWritableDatabase();database.beginTransaction();try{Cursor current=database.rawQuery("SELECT status FROM opportunities WHERE id=?",new String[]{String.valueOf(id)});if(!current.moveToFirst()){current.close();return false;}String previous=current.getString(0);current.close();if(s.equals(previous)){database.setTransactionSuccessful();return false;}long now=System.currentTimeMillis();ContentValues values=new ContentValues();values.put("status",s);int changed=database.update("opportunities",values,"id=?",new String[]{String.valueOf(id)});if(changed!=1)return false;ContentValues event=new ContentValues();event.put("opportunity_id",id);event.put("from_status",previous);event.put("to_status",s);event.put("changed_at",now);event.put("note","Stage changed in the local Pipeline.");database.insertOrThrow("opportunity_status_history",null,event);database.setTransactionSuccessful();return true;}finally{database.endTransaction();}}
         Cursor history(long id){return getReadableDatabase().rawQuery("SELECT from_status,to_status,changed_at,note FROM opportunity_status_history WHERE opportunity_id=? ORDER BY changed_at DESC,id DESC",new String[]{String.valueOf(id)});}
-        int mergeFromBackup(JSONArray items) throws Exception {
+        int mergeFromBackup(JSONArray items) throws Exception { return mergeFromBackup(items,null); }
+        int mergeFromBackup(JSONArray items,JSONArray historyItems) throws Exception {
             SQLiteDatabase database=getWritableDatabase();
             int added=0;
+            Map<String,Long> restoredIds=new HashMap<>();
             database.beginTransaction();
             try{
                 for(int i=0;i<items.length();i++){
@@ -1150,7 +1193,26 @@ public final class MainActivity extends Activity {
                     values.put("notes",item.optString("notes",""));
                     values.put("created_at",item.optLong("created_at",System.currentTimeMillis()));
                     long restoredId=database.insertOrThrow("opportunities",null,values);
-                    ContentValues baseline=new ContentValues();baseline.put("opportunity_id",restoredId);baseline.putNull("from_status");baseline.put("to_status",validStatus?restoredStatus:"Interested");baseline.put("changed_at",item.optLong("created_at",System.currentTimeMillis()));baseline.put("note","Baseline imported from a local backup; earlier stage-change history was not included in that backup.");database.insertOrThrow("opportunity_status_history",null,baseline);
+                    String backupId=item.optString("id","");
+                    if(!backupId.isEmpty())restoredIds.put(backupId,restoredId);
+                    int importedEvents=0;
+                    if(historyItems!=null&&!backupId.isEmpty()){
+                        for(int h=0;h<historyItems.length();h++){
+                            JSONObject event=historyItems.optJSONObject(h);
+                            if(event==null||!backupId.equals(event.optString("opportunity_id","")))continue;
+                            ContentValues historyValue=new ContentValues();
+                            historyValue.put("opportunity_id",restoredId);
+                            if(event.isNull("from_status"))historyValue.putNull("from_status");else historyValue.put("from_status",event.optString("from_status",""));
+                            historyValue.put("to_status",event.optString("to_status",validStatus?restoredStatus:"Interested"));
+                            historyValue.put("changed_at",event.optLong("changed_at",item.optLong("created_at",System.currentTimeMillis())));
+                            historyValue.put("note",event.optString("note","Imported status history."));
+                            database.insertOrThrow("opportunity_status_history",null,historyValue);
+                            importedEvents++;
+                        }
+                    }
+                    if(importedEvents==0){
+                        ContentValues baseline=new ContentValues();baseline.put("opportunity_id",restoredId);baseline.putNull("from_status");baseline.put("to_status",validStatus?restoredStatus:"Interested");baseline.put("changed_at",item.optLong("created_at",System.currentTimeMillis()));baseline.put("note","Baseline imported from a legacy backup; earlier stage-change history was unavailable.");database.insertOrThrow("opportunity_status_history",null,baseline);
+                    }
                     added++;
                 }
                 database.setTransactionSuccessful();
