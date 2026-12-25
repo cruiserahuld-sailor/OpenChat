@@ -30,6 +30,7 @@ class ScanSailorJobSources extends Command
         ]);
 
         $checked = $found = $new = $updated = 0;
+        $failedSources = 0;
         $errors = [];
         foreach (SailorJobSource::query()->where('source_set', $sourceSet)->where('active', true)->orderBy('employer')->get() as $source) {
             $checked++;
@@ -52,6 +53,7 @@ class ScanSailorJobSources extends Command
                     'last_error' => $pageErrorMessage,
                 ])->save();
             } catch (\Throwable $error) {
+                $failedSources++;
                 $message = Str::limit($error->getMessage(), 1800);
                 $errors[] = $source->employer . ': ' . $message;
                 $source->forceFill([
@@ -62,7 +64,9 @@ class ScanSailorJobSources extends Command
             }
         }
 
-        $status = $checked === 0 ? 'no_sources' : (count($errors) === $checked ? 'failed' : (count($errors) ? 'partial' : 'success'));
+        $status = $checked === 0
+            ? 'no_sources'
+            : ($failedSources === $checked ? 'failed' : (count($errors) ? 'partial' : 'success'));
         DB::table('sailor_job_scan_runs')->where('id', $runId)->update([
             'status' => $status,
             'sources_checked' => $checked,
