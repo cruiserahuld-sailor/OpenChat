@@ -1,0 +1,63 @@
+name: Sailor One Backend CI
+
+on:
+  push:
+    branches:
+      - feat/secure-chatgpt-mcp
+    paths:
+      - 'backend-server/**'
+      - '.github/workflows/backend-ci.yml'
+  pull_request:
+    paths:
+      - 'backend-server/**'
+      - '.github/workflows/backend-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend-server
+    env:
+      APP_ENV: testing
+      APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      DB_CONNECTION: sqlite
+      DB_DATABASE: ':memory:'
+      CACHE_DRIVER: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      TELESCOPE_ENABLED: 'false'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: dom, libxml, mbstring, pdo_sqlite, sqlite3
+          coverage: none
+
+      - name: Install locked Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: PHP syntax check
+        run: find app database routes config -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: Run database migrations
+        run: php artisan migrate:fresh --force
+
+      - name: Import known recruitment pipeline
+        run: php artisan db:seed --class='Database\\Seeders\\SailorRecruitmentPipelineSeeder' --force
+
+      - name: Verify API routes register
+        run: php artisan route:list --path=api/sailor/v1
