@@ -29,6 +29,8 @@ import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import androidx.work.Constraints;
 import androidx.work.ExistingWorkPolicy;
+import androidx.work.ExistingPeriodicWorkPolicy;
+import androidx.work.PeriodicWorkRequest;
 import androidx.work.NetworkType;
 import androidx.work.OneTimeWorkRequest;
 import androidx.work.WorkManager;
@@ -42,6 +44,7 @@ import java.io.OutputStream;
 import java.io.InputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.TimeUnit;
 
 public final class MainActivity extends Activity {
     private static final int BACKUP=41, RESTORE_BACKUP=42;
@@ -53,8 +56,25 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
         db=new LocalDb(this);
+        scheduleDailySavedFeedSync();
         home();
     }
+    private void scheduleDailySavedFeedSync(){
+        // This synchronises already-discovered backend leads; it does not crawl employer websites.
+        if(!new SailorApiClient().isConfigured()) return;
+        Constraints constraints=new Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .build();
+        PeriodicWorkRequest request=new PeriodicWorkRequest.Builder(
+                DailyJobRefreshWorker.class,24,TimeUnit.HOURS)
+                .setConstraints(constraints)
+                .build();
+        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
+                "sailor-one-daily-saved-feed-sync",
+                ExistingPeriodicWorkPolicy.KEEP,
+                request);
+    }
+
     private GradientDrawable shape(int color,int radius){GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(dp(radius));return g;}
     private TextView label(String s,int size,boolean bold,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;}
     private Button btn(String s,boolean primary,Runnable r){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextSize(14);b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);b.setTextColor(primary?Color.rgb(4,28,19):MINT);b.setBackground(shape(primary?GREEN:PANEL2,14));b.setPadding(dp(12),dp(10),dp(12),dp(10));b.setMinHeight(dp(48));b.setOnClickListener(v->r.run());return b;}
@@ -140,7 +160,7 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams refreshParams = new LinearLayout.LayoutParams(-1, dp(50));
         refreshParams.topMargin = dp(10);
         body.addView(btn("↻ REFRESH SAVED JOB FEED", false, this::refreshJobFeed), refreshParams);
-        card("DAILY REFRESH STATUS", dailyRefreshStatus());LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(15);body.addView(hero,p);animate(hero);
+        card("SAVED-FEED SYNC STATUS", dailyRefreshStatus());LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(15);body.addView(hero,p);animate(hero);
         renderSavedJobFeed();
         gap(7);
         body.addView(label("YOUR JOB SEARCH",17,true,FG));gap(2);
@@ -314,7 +334,7 @@ public final class MainActivity extends Activity {
         android.content.SharedPreferences prefs = getSharedPreferences("sailor_one_refresh", MODE_PRIVATE);
         long last = prefs.getLong("job_feed_last_success", 0L);
         long attempted = prefs.getLong("job_feed_last_attempt", 0L);
-        String status = prefs.getString("job_feed_status", "scheduled_waiting_for_backend");
+        String status = prefs.getString("job_feed_status", "not_started");
         java.text.SimpleDateFormat format = new java.text.SimpleDateFormat("dd MMM yyyy, hh:mm a", java.util.Locale.getDefault());
         String attemptLine = attempted == 0L ? "No refresh attempt has been recorded yet."
                 : "Last attempt: " + format.format(new java.util.Date(attempted)) + ".";
@@ -341,12 +361,16 @@ public final class MainActivity extends Activity {
             case "success":
                 statusLine = "Last feed sync completed successfully.";
                 break;
+            case "not_started":
             default:
-                statusLine = "First successful sync is still pending configuration and authentication.";
+                statusLine = "No saved-feed sync has completed yet; configuration and authentication are still pending.";
                 break;
         }
         if (last == 0L) {
-            return "Daily on-device refresh is scheduled. " + statusLine + " " + attemptLine
+            String scheduleLine = new SailorApiClient().isConfigured()
+                    ? "Android's daily saved-feed sync is registered; it downloads existing backend leads only."
+                    : "A daily sync is not scheduled because the secure backend URL is not configured.";
+            return scheduleLine + " " + statusLine + " " + attemptLine
                     + " External employer-site discovery is a separate backend process and is not claimed as live.";
         }
         String scanStatus = prefs.getString("job_scan_status", "not_reported");
