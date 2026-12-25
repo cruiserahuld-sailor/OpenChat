@@ -612,12 +612,62 @@ public final class MainActivity extends Activity {
             if(!apply.isEmpty())box.addView(label("APPLY  "+apply,10,true,MINT));
             LinearLayout actions=new LinearLayout(this);actions.setPadding(0,dp(8),0,0);
             actions.addView(btn("UPDATE STAGE",false,()->status(id,stages)),new LinearLayout.LayoutParams(-1,dp(46)));box.addView(actions);
+            box.addView(btn("EDIT DETAILS",false,()->editOpportunity(id,company,role,dept,brand,loc,src,apply,notes)),
+                    new LinearLayout.LayoutParams(-1,dp(44)));
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(11);body.addView(box,p);animate(box);
         }while(c.moveToNext());c.close();
         gap(8);body.addView(btn("EXPORT MY BACKUP",false,this::exportBackup),new LinearLayout.LayoutParams(-1,dp(50)));
         gap(7);body.addView(btn("IMPORT LOCAL BACKUP · MERGE ONLY",false,this::importBackup),new LinearLayout.LayoutParams(-1,dp(50)));
         gap(7);body.addView(btn("BACK UP TO MY PRIVATE CLOUD",false,this::confirmCloudBackup),new LinearLayout.LayoutParams(-1,dp(50)));
         gap(7);body.addView(btn("RESTORE FROM MY PRIVATE CLOUD",false,this::restoreCloudBackup),new LinearLayout.LayoutParams(-1,dp(50)));
+    }
+    private void editOpportunity(long id,String oldCompany,String oldRole,String oldDepartment,String oldBrand,
+                                 String oldLocation,String oldSource,String oldApply,String oldNotes){
+        LinearLayout form=new LinearLayout(this);
+        form.setOrientation(1);
+        form.setPadding(dp(12),dp(3),dp(12),dp(3));
+        EditText company=input("Employer / cruise line *",InputType.TYPE_CLASS_TEXT);company.setText(oldCompany);
+        EditText role=input("Role title *",InputType.TYPE_CLASS_TEXT);role.setText(oldRole);
+        EditText department=input("Department",InputType.TYPE_CLASS_TEXT);department.setText(oldDepartment);
+        EditText brand=input("Cruise line / retail brand",InputType.TYPE_CLASS_TEXT);brand.setText(oldBrand);
+        EditText location=input("Ship / joining port / location",InputType.TYPE_CLASS_TEXT);location.setText(oldLocation);
+        EditText source=input("Official vacancy source URL (HTTPS)",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);source.setText(oldSource);
+        EditText apply=input("Direct application URL (HTTPS)",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);apply.setText(oldApply);
+        EditText notes=input("Notes and follow-up details",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);notes.setText(oldNotes);
+        EditText[] fields={company,role,department,brand,location,source,apply,notes};
+        for(EditText field:fields) form.addView(field,new LinearLayout.LayoutParams(-1,dp(58)));
+        ScrollView scroller=new ScrollView(this);scroller.addView(form);
+        AlertDialog dialog=new AlertDialog.Builder(this)
+                .setTitle("Edit opportunity details")
+                .setMessage("Saving changes keeps the existing application stage and record. No application is submitted.")
+                .setView(scroller)
+                .setNegativeButton("CANCEL",null)
+                .setPositiveButton("SAVE CHANGES",(d,w)->{
+                    String companyValue=company.getText().toString().trim();
+                    String roleValue=role.getText().toString().trim();
+                    String locationValue=location.getText().toString().trim();
+                    String sourceValue=source.getText().toString().trim();
+                    String applyValue=apply.getText().toString().trim();
+                    if(companyValue.isEmpty()||roleValue.isEmpty()){
+                        toast("Employer and role are required.");return;
+                    }
+                    if(!sourceValue.isEmpty()&&!SailorApiConfig.isValidHttpsUrl(sourceValue)){
+                        toast("Source URL must be a complete HTTPS address.");return;
+                    }
+                    if(!applyValue.isEmpty()&&!SailorApiConfig.isValidHttpsUrl(applyValue)){
+                        toast("Application URL must be a complete HTTPS address.");return;
+                    }
+                    if(db.hasDuplicateExcept(id,companyValue,roleValue,locationValue,sourceValue)){
+                        toast("Another pipeline record already has these employer, role, location and source details.");return;
+                    }
+                    if(!db.updateOpportunity(id,companyValue,roleValue,department.getText().toString(),
+                            brand.getText().toString(),locationValue,sourceValue,applyValue,notes.getText().toString())){
+                        toast("No changes were saved. The existing record remains unchanged.");return;
+                    }
+                    toast("Opportunity details updated. Its existing stage was preserved.");
+                    records();
+                }).create();
+        dialog.show();
     }
     private void status(long id,String[] stages){new AlertDialog.Builder(this).setTitle("Move application to stage").setItems(stages,(d,n)->{db.status(id,stages[n]);records();}).show();}
     private void safety(){
@@ -912,6 +962,19 @@ public final class MainActivity extends Activity {
                     "SELECT 1 FROM opportunities WHERE lower(trim(company))=lower(trim(?)) AND lower(trim(role))=lower(trim(?)) AND lower(trim(COALESCE(location,'')))=lower(trim(?)) AND lower(trim(COALESCE(source_url,'')))=lower(trim(?)) LIMIT 1",
                     new String[]{co,ro,lo,so});
             boolean found=existing.moveToFirst();existing.close();return found;
+        }
+        boolean hasDuplicateExcept(long id,String co,String ro,String lo,String so){
+            Cursor existing=getReadableDatabase().rawQuery(
+                    "SELECT 1 FROM opportunities WHERE id<>? AND lower(trim(company))=lower(trim(?)) AND lower(trim(role))=lower(trim(?)) AND lower(trim(COALESCE(location,'')))=lower(trim(?)) AND lower(trim(COALESCE(source_url,'')))=lower(trim(?)) LIMIT 1",
+                    new String[]{String.valueOf(id),co,ro,lo,so});
+            boolean found=existing.moveToFirst();existing.close();return found;
+        }
+        boolean updateOpportunity(long id,String co,String ro,String de,String li,String lo,String so,String ap,String no){
+            ContentValues values=new ContentValues();
+            values.put("company",co.trim());values.put("role",ro.trim());values.put("department",de.trim());
+            values.put("cruise_line",li.trim());values.put("location",lo.trim());values.put("source_url",so.trim());
+            values.put("apply_url",ap.trim());values.put("notes",no.trim());
+            return getWritableDatabase().update("opportunities",values,"id=?",new String[]{String.valueOf(id)})==1;
         }
         void insert(String co,String ro,String de,String li,String lo,String so,String ap,String no){insertWithStatus(co,ro,de,li,lo,so,ap,no,"Interested");}
         private void insertWithStatus(String co,String ro,String de,String li,String lo,String so,String ap,String no,String status){ContentValues v=new ContentValues();v.put("company",co.trim());v.put("role",ro.trim());v.put("department",de.trim());v.put("cruise_line",li.trim());v.put("location",lo.trim());v.put("source_url",so.trim());v.put("apply_url",ap.trim());v.put("status",status);v.put("notes",no.trim());v.put("created_at",System.currentTimeMillis());getWritableDatabase().insertOrThrow("opportunities",null,v);}
