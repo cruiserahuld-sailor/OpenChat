@@ -34,8 +34,9 @@ Route::prefix('sailor/v1')->middleware(['sailor.execution', 'throttle:30,1'])->g
     Route::post('/ai/respond', [SailorAiController::class, 'respond']);
 });
 
-// Mobile identity handshake. This route deliberately exposes no recruitment or memory data.
-// Data endpoints will be moved here only after per-owner database scoping is complete.
+// Mobile API: Firebase ID token + configured single-owner UID are required.
+// These controllers intentionally use the single-user "primary" data partition.
+// Do not enable multi-user access without migrating every table to owner_uid scoping.
 Route::prefix('sailor/v1/mobile')->middleware(['sailor.firebase.owner', 'throttle:30,1'])->group(function () {
     Route::get('/session', function (Request $request) {
         return response()->json([
@@ -43,4 +44,24 @@ Route::prefix('sailor/v1/mobile')->middleware(['sailor.firebase.owner', 'throttl
             'owner_uid' => $request->attributes->get('sailor_owner_uid'),
         ], 200, ['Cache-Control' => 'no-store']);
     });
+
+    // Read and update the authenticated owner's personal Sailor One workspace.
+    Route::get('/jobs', [SailorExecutionController::class, 'jobs']);
+    Route::get('/actions/pending', [SailorExecutionController::class, 'pendingActions']);
+    Route::post('/actions/application-pack', [SailorExecutionController::class, 'requestApplicationPack']);
+    Route::post('/actions/{id}/approve', [SailorExecutionController::class, 'approveAction']);
+    Route::post('/actions/{id}/reject', [SailorExecutionController::class, 'rejectAction']);
+
+    Route::get('/memory', [SailorMemoryController::class, 'memories']);
+    Route::post('/memory/upsert', [SailorMemoryController::class, 'upsertMemory']);
+    Route::post('/memory/{id}/archive', [SailorMemoryController::class, 'archiveMemory']);
+    Route::get('/memory/{id}/history', [SailorMemoryController::class, 'memoryHistory']);
+    Route::get('/applications', [SailorMemoryController::class, 'applications']);
+    Route::post('/applications/upsert', [SailorMemoryController::class, 'upsertApplication']);
+
+    Route::get('/ai/providers', [SailorMemoryController::class, 'providerStates']);
+    Route::post('/ai/providers/{provider}/success', [SailorMemoryController::class, 'providerSuccess']);
+    Route::post('/ai/providers/{provider}/failure', [SailorMemoryController::class, 'providerFailure']);
+    Route::post('/ai/usage', [SailorMemoryController::class, 'recordUsage']);
+    Route::post('/ai/respond', [SailorAiController::class, 'respond']);
 });
