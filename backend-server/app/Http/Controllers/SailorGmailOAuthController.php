@@ -59,8 +59,8 @@ class SailorGmailOAuthController extends Controller
     {
         $state = (string) $request->query('state', '');
         $code = (string) $request->query('code', '');
-        if ($state === '' || strlen($state) > 256 || $code === '' || strlen($code) > 4096 || $request->filled('error')) {
-            return $this->error('Gmail authorization was not completed.', 400);
+        if ($state === '' || strlen($state) > 256) {
+            return $this->error('Gmail authorization state is missing or invalid.', 400);
         }
 
         $stateRow = DB::transaction(function () use ($state) {
@@ -83,6 +83,11 @@ class SailorGmailOAuthController extends Controller
 
         if (!$stateRow) {
             return $this->error('Gmail authorization state is invalid, expired, or already used.', 400);
+        }
+
+        // Consume valid state even when the owner denies consent or Google omits a code.
+        if ($code === '' || strlen($code) > 4096 || $request->filled('error')) {
+            return $this->error('Gmail authorization was not completed.', 400);
         }
 
         $clientId = (string) config('services.google_gmail.client_id', '');
