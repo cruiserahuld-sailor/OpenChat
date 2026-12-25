@@ -9,12 +9,13 @@ import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.Button;
-import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -26,82 +27,108 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
 public final class MainActivity extends Activity {
-    private static final int BACKUP = 41;
-    private static final int BG=Color.rgb(10,16,30), PANEL=Color.rgb(23,33,54), FG=Color.rgb(242,246,255), MUTED=Color.rgb(169,183,207);
-    private LocalDb db;
-    private LinearLayout body;
-    private String backupJson;
+    private static final int BACKUP=41;
+    private static final int BG=Color.rgb(7,20,17), PANEL=Color.rgb(15,39,32), PANEL2=Color.rgb(20,54,43);
+    private static final int GREEN=Color.rgb(44,190,125), MINT=Color.rgb(153,238,198), GOLD=Color.rgb(221,190,116);
+    private static final int FG=Color.rgb(242,249,245), MUTED=Color.rgb(166,193,180);
+    private LocalDb db; private LinearLayout body; private String backupJson;
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     @Override public void onCreate(Bundle b){super.onCreate(b);db=new LocalDb(this);home();}
+    private GradientDrawable shape(int color,int radius){GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(dp(radius));return g;}
     private TextView label(String s,int size,boolean bold,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;}
-    private Button btn(String s,Runnable r){Button b=new Button(this);b.setText(s);b.setOnClickListener(v->r.run());return b;}
+    private Button btn(String s,boolean primary,Runnable r){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextSize(14);b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);b.setTextColor(primary?Color.rgb(4,28,19):MINT);b.setBackground(shape(primary?GREEN:PANEL2,14));b.setPadding(dp(12),dp(10),dp(12),dp(10));b.setMinHeight(dp(48));b.setOnClickListener(v->r.run());return b;}
+    private void gap(int h){View v=new View(this);body.addView(v,new LinearLayout.LayoutParams(1,dp(h)));}
     private void screen(String sub){
-        ScrollView sv=new ScrollView(this);LinearLayout page=new LinearLayout(this);page.setOrientation(1);page.setPadding(dp(18),dp(22),dp(18),dp(28));page.setBackgroundColor(BG);sv.addView(page);
-        page.addView(label("SAILOR ONE",26,true,FG));TextView st=label(sub,13,false,MUTED);page.addView(st);
-        LinearLayout nav=new LinearLayout(this);nav.setGravity(Gravity.CENTER);
-        nav.addView(btn("HOME",this::home),new LinearLayout.LayoutParams(0,-2,1));
-        nav.addView(btn("TRACKER",this::records),new LinearLayout.LayoutParams(0,-2,1));
-        nav.addView(btn("SAFETY",this::safety),new LinearLayout.LayoutParams(0,-2,1));page.addView(nav);
-        View divider=new View(this);divider.setBackgroundColor(Color.rgb(52,68,96));page.addView(divider,new LinearLayout.LayoutParams(-1,dp(1)));
+        ScrollView sv=new ScrollView(this);sv.setFillViewport(true);
+        LinearLayout page=new LinearLayout(this);page.setOrientation(1);page.setPadding(dp(18),dp(24),dp(18),dp(30));page.setBackgroundColor(BG);sv.addView(page);
+        LinearLayout brand=new LinearLayout(this);brand.setGravity(Gravity.CENTER_VERTICAL);
+        TextView logo=label("S",24,true,BG);logo.setGravity(Gravity.CENTER);logo.setBackground(shape(GREEN,13));brand.addView(logo,new LinearLayout.LayoutParams(dp(42),dp(42)));
+        LinearLayout names=new LinearLayout(this);names.setOrientation(1);names.setPadding(dp(10),0,0,0);names.addView(label("SAILOR ONE",23,true,FG));names.addView(label("YOUR SHIP-JOINING WORKSPACE",9,true,MINT));brand.addView(names);page.addView(brand);
+        TextView st=label(sub,13,false,MUTED);st.setPadding(0,dp(8),0,dp(14));page.addView(st);
+        LinearLayout nav=new LinearLayout(this);nav.setGravity(Gravity.CENTER);nav.setPadding(0,dp(3),0,dp(12));
+        nav.addView(navBtn("HOME",this::home),new LinearLayout.LayoutParams(0,dp(46),1));
+        nav.addView(navBtn("MY PIPELINE",this::records),new LinearLayout.LayoutParams(0,dp(46),1));
+        nav.addView(navBtn("SAFETY",this::safety),new LinearLayout.LayoutParams(0,dp(46),1));page.addView(nav);
+        View line=new View(this);line.setBackgroundColor(Color.rgb(36,82,63));page.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
         body=page;setContentView(sv);
     }
-    private void card(String title,String detail){LinearLayout c=new LinearLayout(this);c.setOrientation(1);c.setPadding(dp(15),dp(13),dp(15),dp(13));c.setBackgroundColor(PANEL);c.addView(label(title,17,true,FG));TextView d=label(detail,13,false,MUTED);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(6);c.addView(d,p);p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(12);body.addView(c,p);}
+    private Button navBtn(String s,Runnable r){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextSize(10);b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);b.setTextColor(MINT);b.setBackground(shape(PANEL,10));b.setOnClickListener(v->r.run());return b;}
+    private void card(String title,String detail){LinearLayout c=new LinearLayout(this);c.setOrientation(1);c.setPadding(dp(16),dp(15),dp(16),dp(15));c.setBackground(shape(PANEL,18));c.addView(label(title,16,true,FG));TextView d=label(detail,13,false,MUTED);d.setLineSpacing(dp(3),1f);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(7);c.addView(d,p);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.topMargin=dp(12);body.addView(c,cp);animate(c);}
+    private void animate(View v){v.setAlpha(0f);v.setTranslationY(dp(9));v.animate().alpha(1f).translationY(0).setDuration(260).setInterpolator(new DecelerateInterpolator()).start();}
     private void home(){
-        screen("Private cruise-career workspace · stored on this phone");
-        card("Your tracker",db.count()+" saved opportunities\n"+db.active()+" not marked hired\nNo server, account, API key or subscription required.");
-        body.addView(btn("+ ADD CRUISE OPPORTUNITY",this::add));
-        card("Offline features","• Save cruise hotel and onboard retail vacancies\n• Track applications and follow-ups\n• Keep recruitment-safety guidance close\n• Export a JSON backup whenever you choose");
-        card("Important","A saved vacancy is not automatically verified. Check official employer portals and current Indian RPSL / DGS requirements before sharing documents or paying anyone. Never pay a recruiter for placement.");
-        body.addView(btn("EXPORT MY BACKUP",this::exportBackup));
-        body.addView(label("LOCAL MODE · Records stay in this app's private storage.",11,true,MUTED));
+        screen("One mission. Your next ship. Every action tracked.");
+        LinearLayout hero=new LinearLayout(this);hero.setOrientation(1);hero.setPadding(dp(18),dp(19),dp(18),dp(19));hero.setBackground(shape(PANEL2,22));
+        hero.addView(label("YOUR NEXT CHAPTER",10,true,MINT));TextView h=label("Get ship-ready.\nGet hired. Get onboard.",25,true,FG);h.setLineSpacing(dp(2),1f);LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,-2);hp.topMargin=dp(8);hero.addView(h,hp);
+        TextView target=label("JOINING TARGET  ·  FEBRUARY 2027 ONWARD",11,true,GOLD);target.setPadding(0,dp(12),0,dp(12));hero.addView(target);
+        hero.addView(btn("+ FIND & SAVE AN OPPORTUNITY",true,this::add));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(15);body.addView(hero,p);animate(hero);
+        gap(7);
+        body.addView(label("YOUR JOB SEARCH",17,true,FG));gap(2);
+        LinearLayout stats=new LinearLayout(this);stats.setOrientation(0);
+        stat(stats,""+db.count(),"SAVED LEADS");stat(stats,""+db.countStatus("Applied"),"APPLIED");stat(stats,""+db.countStatus("Interview"),"INTERVIEWS");
+        p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(10);body.addView(stats,p);
+        card("Your target roles","HOTEL DEPARTMENT  ·  Guest Services · Front Desk · Reception · Purser\n\nONBOARD RETAIL  ·  Retail Sales · Effy · Harding+ · Starboard · Park West");
+        card("Next best move",db.count()==0?"Save your first genuine vacancy from an official cruise-line or retail employer portal. Add the source and application link so you can act quickly.":"Open My Pipeline, check the next follow-up, and move every live application to its correct stage.");
+        body.addView(btn("OPEN MY APPLICATION PIPELINE",false,this::records),new LinearLayout.LayoutParams(-1,dp(50)));
+        card("Your readiness checklist","Keep your CV, passport validity, CDC / STCW status, medical requirements and visa plan organised. Confirm current requirements and who pays before accepting an offer.");
+        card("Recruitment rule","₹0 recruitment fee. Never pay for placement, an interview or a guaranteed job. A saved lead is not verified until its employer and recruitment channel are checked.");
+        TextView foot=label("PRIVATE LOCAL MODE  ·  Your records stay on this phone.",10,true,MUTED);foot.setPadding(0,dp(16),0,0);body.addView(foot);
     }
-    private EditText input(String hint,int type){EditText e=new EditText(this);e.setHint(hint);e.setTextColor(FG);e.setHintTextColor(MUTED);e.setInputType(type);return e;}
+    private void stat(LinearLayout row,String value,String caption){LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(11),dp(12),dp(7),dp(12));box.setBackground(shape(PANEL,14));box.addView(label(value,23,true,GREEN));box.addView(label(caption,9,true,MUTED));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMargins(dp(3),0,dp(3),0);row.addView(box,p);}
+    private EditText input(String hint,int type){EditText e=new EditText(this);e.setHint(hint);e.setTextColor(Color.rgb(24,43,35));e.setHintTextColor(Color.rgb(119,145,132));e.setTextSize(15);e.setSingleLine(type!= (InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE));e.setInputType(type);return e;}
     private void add(){
-        LinearLayout f=new LinearLayout(this);f.setOrientation(1);f.setPadding(dp(16),dp(4),dp(16),dp(4));
-        EditText company=input("Company / cruise line",InputType.TYPE_CLASS_TEXT);
-        EditText role=input("Role (e.g. Guest Services Associate)",InputType.TYPE_CLASS_TEXT);
+        LinearLayout f=new LinearLayout(this);f.setOrientation(1);f.setPadding(dp(12),dp(3),dp(12),dp(3));
+        EditText company=input("Employer / cruise line *",InputType.TYPE_CLASS_TEXT);
+        EditText role=input("Role title *",InputType.TYPE_CLASS_TEXT);
         EditText dept=input("Department (Hotel / Guest Services / Retail)",InputType.TYPE_CLASS_TEXT);
-        EditText line=input("Cruise line / retail brand",InputType.TYPE_CLASS_TEXT);
-        EditText location=input("Ship / location",InputType.TYPE_CLASS_TEXT);
-        EditText source=input("Official vacancy source URL",InputType.TYPE_TEXT_VARIATION_URI);
-        EditText apply=input("Application URL",InputType.TYPE_TEXT_VARIATION_URI);
-        EditText notes=input("Notes / follow-up date",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-        EditText[] es={company,role,dept,line,location,source,apply,notes};for(EditText e:es)f.addView(e);
+        EditText brand=input("Cruise line / retail brand",InputType.TYPE_CLASS_TEXT);
+        EditText location=input("Ship / joining port / location",InputType.TYPE_CLASS_TEXT);
+        EditText source=input("Official vacancy source URL",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
+        EditText apply=input("Direct application URL",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
+        EditText closing=input("Closing date / follow-up date",InputType.TYPE_CLASS_TEXT);
+        EditText notes=input("Contact name, requirements and notes",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        EditText[] es={company,role,dept,brand,location,source,apply,closing,notes};
+        for(EditText e:es){f.addView(e,new LinearLayout.LayoutParams(-1,dp(58)));}
         ScrollView sc=new ScrollView(this);sc.addView(f);
-        new AlertDialog.Builder(this).setTitle("Save opportunity").setView(sc).setNegativeButton("CANCEL",null).setPositiveButton("SAVE", (d,w)->{
-            if(company.getText().toString().trim().isEmpty()||role.getText().toString().trim().isEmpty()){toast("Company and role are required.");return;}
-            db.insert(company.getText().toString(),role.getText().toString(),dept.getText().toString(),line.getText().toString(),location.getText().toString(),source.getText().toString(),apply.getText().toString(),notes.getText().toString());
-            toast("Saved on this phone.");records();
-        }).show();
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Save your opportunity").setView(sc).setNegativeButton("CANCEL",null).setPositiveButton("SAVE LEAD",(d,w)->{
+            if(company.getText().toString().trim().isEmpty()||role.getText().toString().trim().isEmpty()){toast("Employer and role are required.");return;}
+            db.insert(company.getText().toString(),role.getText().toString(),dept.getText().toString(),brand.getText().toString(),location.getText().toString(),source.getText().toString(),apply.getText().toString(),closing.getText().toString()+"\n"+notes.getText().toString());toast("Opportunity saved to your private pipeline.");records();
+        }).create();dialog.show();
     }
     private void records(){
-        screen("Saved vacancies and application progress");body.addView(btn("+ ADD OPPORTUNITY",this::add));
-        Cursor c=db.all();if(c.getCount()==0)card("No opportunities yet","Add your first cruise hotel-department or onboard retail vacancy.");
-        while(c.moveToNext()){
+        screen("Your personal opportunity and application pipeline");
+        body.addView(btn("+ SAVE A NEW OPPORTUNITY",true,this::add),new LinearLayout.LayoutParams(-1,dp(50)));
+        String[] stages={"Interested","Researching","Applied","Assessment","Interview","Offer","Joining","Hired","Rejected","Withdrawn"};
+        Cursor c=db.all();if(!c.moveToFirst()){card("Your pipeline is ready","No saved opportunities yet. Start with official Hotel Department or onboard retail vacancies.");c.close();return;}
+        do{
             long id=c.getLong(c.getColumnIndexOrThrow("id"));
-            String company=c.getString(c.getColumnIndexOrThrow("company")),role=c.getString(c.getColumnIndexOrThrow("role"));
-            String status=c.getString(c.getColumnIndexOrThrow("status")),dept=c.getString(c.getColumnIndexOrThrow("department"));
-            String line=c.getString(c.getColumnIndexOrThrow("cruise_line")),loc=c.getString(c.getColumnIndexOrThrow("location"));
+            String company=c.getString(c.getColumnIndexOrThrow("company")),role=c.getString(c.getColumnIndexOrThrow("role")),status=c.getString(c.getColumnIndexOrThrow("status"));
+            String dept=c.getString(c.getColumnIndexOrThrow("department")),brand=c.getString(c.getColumnIndexOrThrow("cruise_line")),loc=c.getString(c.getColumnIndexOrThrow("location"));
             String notes=c.getString(c.getColumnIndexOrThrow("notes")),src=c.getString(c.getColumnIndexOrThrow("source_url")),apply=c.getString(c.getColumnIndexOrThrow("apply_url"));
-            String detail=status+(dept.isEmpty()?"":" · "+dept)+(line.isEmpty()?"":"\n"+line)+(loc.isEmpty()?"":" · "+loc)+(notes.isEmpty()?"":"\nNotes: "+notes)+(src.isEmpty()?"":"\nSource: "+src)+(apply.isEmpty()?"":"\nApply: "+apply);
-            LinearLayout cbox=new LinearLayout(this);cbox.setOrientation(1);cbox.setPadding(dp(14),dp(12),dp(14),dp(12));cbox.setBackgroundColor(PANEL);
-            cbox.addView(label(company,17,true,FG));cbox.addView(label(role,14,true,Color.rgb(210,224,255)));cbox.addView(label(detail,12,false,MUTED));
-            LinearLayout actions=new LinearLayout(this);actions.addView(btn("STATUS",()->status(id)),new LinearLayout.LayoutParams(0,-2,1));actions.addView(btn("DELETE",()->delete(id)),new LinearLayout.LayoutParams(0,-2,1));cbox.addView(actions);
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(10);body.addView(cbox,p);
-        }c.close();
+            LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(15),dp(14),dp(15),dp(14));box.setBackground(shape(PANEL,17));
+            box.addView(label(status.toUpperCase(),10,true,GREEN));box.addView(label(company,18,true,FG));box.addView(label(role,14,true,MINT));
+            String detail=(dept.isEmpty()?"":dept+"  ·  ")+(brand.isEmpty()?"":brand+"\n")+(loc.isEmpty()?"":loc+"\n")+(notes.isEmpty()?"":notes);
+            TextView desc=label(detail,12,false,MUTED);desc.setPadding(0,dp(6),0,dp(3));box.addView(desc);
+            if(!src.isEmpty())box.addView(label("SOURCE  "+src,10,false,MUTED));
+            if(!apply.isEmpty())box.addView(label("APPLY  "+apply,10,true,MINT));
+            LinearLayout actions=new LinearLayout(this);actions.setPadding(0,dp(8),0,0);
+            actions.addView(btn("UPDATE STAGE",false,()->status(id,stages)),new LinearLayout.LayoutParams(0,dp(46),1));
+            actions.addView(btn("DELETE",false,()->delete(id)),new LinearLayout.LayoutParams(0,dp(46),1));box.addView(actions);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(11);body.addView(box,p);animate(box);
+        }while(c.moveToNext());c.close();
+        gap(8);body.addView(btn("EXPORT MY BACKUP",false,this::exportBackup),new LinearLayout.LayoutParams(-1,dp(50)));
     }
-    private void status(long id){String[] a={"Interested","Researching","Applied","Assessment","Interview","Offer","Rejected","Withdrawn","Hired"};new AlertDialog.Builder(this).setTitle("Application status").setItems(a,(d,n)->{db.status(id,a[n]);records();}).show();}
-    private void delete(long id){new AlertDialog.Builder(this).setTitle("Delete record?").setMessage("This removes it from this phone.").setNegativeButton("CANCEL",null).setPositiveButton("DELETE",(d,w)->{db.remove(id);records();}).show();}
+    private void status(long id,String[] stages){new AlertDialog.Builder(this).setTitle("Move application to stage").setItems(stages,(d,n)->{db.status(id,stages[n]);records();}).show();}
+    private void delete(long id){new AlertDialog.Builder(this).setTitle("Delete opportunity?").setMessage("This removes the record from this phone.").setNegativeButton("CANCEL",null).setPositiveButton("DELETE",(d,w)->{db.remove(id);records();}).show();}
     private void safety(){
-        screen("Recruitment checks · review before sharing documents");
-        card("Zero-fee rule","Do not pay a recruiter, agent or intermediary for placement, registration, interview, processing or a guaranteed job.");
-        card("Verify the employer","Start at the cruise line's official careers website. Confirm application links and named recruitment partners. Be cautious of WhatsApp-only offers and personal email accounts.");
-        card("Verify Indian recruitment","Check an Indian RPSL agency's current licence status on the official Directorate General of Shipping website. Match the agency name and licence details exactly.");
-        card("Verify the written offer","Ask for cruise line, vessel, department, role, contract duration, pay currency, deductions, joining port, visa responsibility, medical and training payer, and written zero-fee confirmation.");
-        card("Protect your documents","Never share OTPs, bank details or original certificates with an unverified contact. Share sensitive documents only through a verified official process.");
-        card("CDC, medical, STCW and visa","Confirm current requirements and who pays each cost with the relevant authority and employer. Rules and fees can change.");
-        CheckBox ack=new CheckBox(this);ack.setText("I understand saved leads are not automatically verified.");ack.setTextColor(FG);ack.setChecked(getPreferences(0).getBoolean("safety_ack",false));ack.setOnCheckedChangeListener((b,v)->getPreferences(0).edit().putBoolean("safety_ack",v).apply());body.addView(ack);
-        card("Official reference","Directorate General of Shipping, India: https://www.dgshipping.gov.in/");
+        screen("Protect your money, documents and joining plan");
+        card("NON-NEGOTIABLE  ·  ₹0 FEES","Do not pay a recruiter or intermediary for placement, registration, interview, processing or a guaranteed job.");
+        card("Verify the employer","Start from the cruise line or retail employer's official careers portal. Confirm that any recruiter is named by the employer. A WhatsApp message or personal email is not proof.");
+        card("Verify Indian recruitment","Check the agency's current RPSL licence and exact legal name through the Directorate General of Shipping's official website. Do not rely on a screenshot sent by an agent.");
+        card("Check the written offer","Confirm employer, vessel, role, department, contract length, pay currency, deductions, joining port, travel, visa, medical, training payer and zero-fee terms in writing.");
+        card("Protect your identity","Do not store passport numbers, OTPs, bank details or identity-document scans in vacancy notes. Share documents only through a verified official process.");
+        card("CDC · STCW · medical · visa","Confirm current requirements and who pays each cost with the employer and relevant authority. Requirements and charges can change; this app does not perform government-register checks.");
+        card("Official reference","Directorate General of Shipping, India\nhttps://www.dgshipping.gov.in/");
+        card("Backup reminder","Export your JSON backup regularly. It may contain personal job-search notes and links, so keep the file private.");
     }
     private void exportBackup(){
         try{JSONArray arr=new JSONArray();Cursor c=db.all();while(c.moveToNext()){JSONObject o=new JSONObject();String[] cols={"id","company","role","department","cruise_line","location","source_url","apply_url","status","notes","created_at"};for(String k:cols)o.put(k,c.getString(c.getColumnIndexOrThrow(k)));arr.put(o);}c.close();JSONObject root=new JSONObject();root.put("app","Sailor One");root.put("format_version",1);root.put("opportunities",arr);backupJson=root.toString(2);
@@ -116,8 +143,9 @@ public final class MainActivity extends Activity {
         public void onUpgrade(SQLiteDatabase d,int o,int n){}
         void insert(String co,String ro,String de,String li,String lo,String so,String ap,String no){ContentValues v=new ContentValues();v.put("company",co.trim());v.put("role",ro.trim());v.put("department",de.trim());v.put("cruise_line",li.trim());v.put("location",lo.trim());v.put("source_url",so.trim());v.put("apply_url",ap.trim());v.put("status","Interested");v.put("notes",no.trim());v.put("created_at",System.currentTimeMillis());getWritableDatabase().insertOrThrow("opportunities",null,v);}
         Cursor all(){return getReadableDatabase().rawQuery("SELECT * FROM opportunities ORDER BY created_at DESC",null);}
-        int count(){Cursor c=getReadableDatabase().rawQuery("SELECT COUNT(*) FROM opportunities",null);c.moveToFirst();int n=c.getInt(0);c.close();return n;}
-        int active(){Cursor c=getReadableDatabase().rawQuery("SELECT COUNT(*) FROM opportunities WHERE status!='Hired'",null);c.moveToFirst();int n=c.getInt(0);c.close();return n;}
+        int count(){return scalar("SELECT COUNT(*) FROM opportunities");}
+        int countStatus(String s){Cursor c=getReadableDatabase().rawQuery("SELECT COUNT(*) FROM opportunities WHERE status=?",new String[]{s});c.moveToFirst();int n=c.getInt(0);c.close();return n;}
+        int scalar(String q){Cursor c=getReadableDatabase().rawQuery(q,null);c.moveToFirst();int n=c.getInt(0);c.close();return n;}
         void status(long id,String s){ContentValues v=new ContentValues();v.put("status",s);getWritableDatabase().update("opportunities",v,"id=?",new String[]{String.valueOf(id)});}
         void remove(long id){getWritableDatabase().delete("opportunities","id=?",new String[]{String.valueOf(id)});}
     }
