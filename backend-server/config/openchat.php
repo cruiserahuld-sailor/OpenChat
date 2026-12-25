@@ -14,4 +14,6 @@ return [
         'password' => env('OPENCHAT_DASHBOARD_PASSWORD', ''),
     ],
 
-    'execution_token' => env('SAILOR_ONE_EXECUTION_TOKEN', ''),\n    'gemini_api_key' => env('SAILOR_ONE_GEMINI_API_KEY', ''),\n];
+    'execution_token' => env('SAILOR_ONE_EXECUTION_TOKEN', ''),
+    'gemini_api_key' => env('SAILOR_ONE_GEMINI_API_KEY', ''),
+];
