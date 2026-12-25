@@ -278,7 +278,7 @@ class SailorGmailOAuthController extends Controller
                 $labels = array_values(array_filter($message['labelIds'] ?? [], 'is_string'));
                 $classification = $this->classify($subject, $snippet);
 
-                $inserted += DB::table('sailor_mail_evidence')->insertOrIgnore([
+                $newEvidence = DB::table('sailor_mail_evidence')->insertOrIgnore([
                     'id' => (string) Str::uuid(),
                     'provider' => 'gmail',
                     'mailbox_key' => 'primary',
@@ -295,6 +295,17 @@ class SailorGmailOAuthController extends Controller
                     'created_at' => now(),
                     'updated_at' => now(),
                 ]);
+                $inserted += $newEvidence;
+                if ($newEvidence === 1) {
+                    $evidenceId = DB::table('sailor_mail_evidence')
+                        ->where('provider', 'gmail')
+                        ->where('mailbox_key', 'primary')
+                        ->where('external_message_id', $messageId)
+                        ->value('id');
+                    if (is_string($evidenceId)) {
+                        $this->createStatusProposal($evidenceId, $sender, $subject, $snippet, $classification);
+                    }
+                }
                 $scanned++;
             }
 
@@ -326,6 +337,103 @@ class SailorGmailOAuthController extends Controller
             report($error);
             return $this->error('Gmail sync failed safely. Existing evidence and sync checkpoint were preserved.', 502);
         }
+    }
+
+    private function createStatusProposal(string $evidenceId, string $sender, string $subject, string $snippet, string $classification): void
+    {
+        $statusMap = [
+            'application_acknowledgement' => ['applied', 'official_email'],
+            'assessment' => ['assessment', 'assessment_record'],
+            'interview' => ['interview', 'interview_invitation'],
+            'offer' => ['offer', 'offer_document'],
+            'rejection' => ['rejected', 'official_email'],
+        ];
+        if (!isset($statusMap[$classification])) {
+            return;
+        }
+
+        $combined = mb_strtolower($sender . ' ' . $subject . ' ' . $snippet);
+        $applications = DB::table('sailor_recruitment_applications')
+            ->select(['id', 'employer', 'role', 'status'])
+            ->get();
+        $candidates = [];
+
+        foreach ($applications as $application) {
+            $employerKey = preg_replace('/[^a-z0-9]/', '', mb_strtolower((string) $application->employer));
+            $aliases = [
+                'royalcaribbean' => ['royalcaribbean', 'rclcruises'],
+                'msccruises' => ['msccruises'],
+                'explorajourneys' => ['explorajourneys', 'explora'],
+                'costacruises' => ['costacruises'],
+                'effyjewelry' => ['effyjewelry', 'effy'],
+                'parkwestgallery' => ['parkwestgallery', 'parkwest'],
+                'hardingbrothers' => ['hardingbrothers', 'hardingplus', 'harding'],
+                'margaritavilleatsea' => ['margaritavilleatsea', 'margaritaville'],
+                'crystalcruises' => ['crystalcruises'],
+                'viking' => ['vikingcruises', 'viking'],
+            ];
+            $employerAliases = $aliases[$employerKey] ?? (strlen($employerKey) >= 6 ? [$employerKey] : []);
+            $matched = false;
+            foreach ($employerAliases as $alias) {
+                if ($alias !== '' && str_contains(preg_replace('/[^a-z0-9]/', '', $combined), $alias)) {
+                    $matched = true;
+                    break;
+                }
+            }
+            if ($matched) {
+                $candidates[] = $application;
+            }
+        }
+
+        if (count($candidates) > 1) {
+            $roleMatches = [];
+            foreach ($candidates as $candidate) {
+                $tokens = preg_split('/[^a-z0-9]+/', mb_strtolower((string) $candidate->role)) ?: [];
+                $tokens = array_values(array_filter($tokens, static function ($token) {
+                    return strlen($token) >= 4 && !in_array($token, [
+                        'assistant', 'associate', 'department', 'shipboard', 'onboard', 'cruise',
+                        'staff', 'officer', 'brand', 'sales', 'role',
+                    ], true);
+                }));
+                $matches = 0;
+                foreach ($tokens as $token) {
+                    if (str_contains($combined, $token)) $matches++;
+                }
+                if (count($tokens) > 0 && $matches >= min(2, count($tokens))) {
+                    $roleMatches[] = $candidate;
+                }
+            }
+            $candidates = $roleMatches;
+        }
+
+        if (count($candidates) !== 1) {
+            return;
+        }
+
+        $application = $candidates[0];
+        $progression = [
+            'interested' => 0, 'researching' => 1, 'registered' => 2, 'enquiry' => 3,
+            'applied' => 4, 'assessment' => 5, 'interview' => 6, 'offer' => 7,
+            'joining' => 8, 'hired' => 9, 'rejected' => 10,
+        ];
+        $terminal = ['hired', 'rejected', 'withdrawn'];
+        $proposedStatus = $statusMap[$classification][0];
+        if (in_array($application->status, $terminal, true)
+            || ($progression[$proposedStatus] ?? -1) <= ($progression[$application->status] ?? -1)) {
+            return;
+        }
+
+        DB::table('sailor_mail_proposals')->insertOrIgnore([
+            'id' => (string) Str::uuid(),
+            'mail_evidence_id' => $evidenceId,
+            'application_id' => $application->id,
+            'proposed_status' => $proposedStatus,
+            'status_basis' => $statusMap[$classification][1],
+            'confidence' => 0.920,
+            'review_status' => 'pending_review',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
     }
 
     private function classify(string $subject, string $snippet): string
