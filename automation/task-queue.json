@@ -143,7 +143,7 @@
         "Employer/application matching",
         "Evidence-backed proposed updates"
       ],
-      "next_action": "Validate Android Gmail controls with the APK workflow, then complete owner-side Google OAuth client setup and secure HTTPS backend runtime. After consent, test real mailbox sync end-to-end; improve incremental History API pagination after first live validation.",
+      "next_action": "Owner-side setup is now the only live Gmail gate: configure the private Google OAuth web client and secure HTTPS backend runtime, run migrations, then complete owner consent and test a real mailbox sync. After first live validation, implement incremental Gmail History API pagination.",
       "evidence": {
         "design_document": "docs/gmail-readonly-oauth-design.md",
         "backend_commit": "3a58894639fecbe1fbb67b39282958f25ca37c4d",
@@ -155,7 +155,25 @@
           "assertions": 309
         },
         "implemented": "Server-side owner-bound Gmail OAuth with one-use hashed state and encrypted refresh token; exact gmail.readonly scope; mailbox verification; token refresh/revocation handling; bounded primary-inbox recruitment metadata sync; duplicate-safe evidence; conservative employer/role matching; pending proposals only for unambiguous forward transitions; explicit approval/rejection; Android Email screen Connect/Status/Sync/Disconnect controls.",
-        "outstanding": "Android APK workflow validation; private Google OAuth web-client settings; deployed HTTPS backend and migrations; owner consent; live mailbox end-to-end test; incremental Gmail History API pagination."
+        "outstanding": "Private Google OAuth web-client settings; approved secure HTTPS backend runtime and migrations; owner consent; live mailbox end-to-end test; incremental Gmail History API pagination.",
+        "android_validation": {
+          "workflow_run_id": 51830095457,
+          "workflow_url": "https://github.com/cruiserahuld-sailor/OpenChat/actions/runs/51830095457",
+          "verified_commit": "cdbd02498738c2d5b180166d9a22a37e13966c49",
+          "result": "success",
+          "artifacts": [
+            {
+              "name": "sailor-one-android-debug-apk",
+              "artifact_id": 17865891561,
+              "expires_at": "2027-01-24T18:40:28Z"
+            },
+            {
+              "name": "sailor-one-play-integrity-sideload-apk",
+              "artifact_id": 17865697111,
+              "expires_at": "2027-01-24T18:40:30Z"
+            }
+          ]
+        }
       }
     },
     {
@@ -192,6 +210,6 @@
       "job_application_submit"
     ],
     "evidence_retention_days": 30,
-    "note": "Gmail OAuth and bounded read-only sync, conservative employer/application matching and Android Email controls are implemented on the development branch. Backend server tests pass (59 tests, 309 assertions); latest backend CI and Android APK validation are still running. The integration is not live until owner configures private Google OAuth settings, an HTTPS backend runtime, runs migrations and consents. Official shipboard scanner also awaits approved backend runtime; device/Firebase-console tasks remain blocked."
+    "note": "Gmail OAuth and bounded read-only sync, conservative employer/application matching, and Android Email controls are implemented on the development branch. Backend server tests pass (59 tests, 309 assertions); latest backend CI, MCP bridge CI, and Android APK CI all pass on PR head cdbd02498738c2d5b180166d9a22a37e13966c49. Both Android APK artifacts are available until 2027-01-24. Gmail is not live until owner configures private Google OAuth settings, an approved HTTPS backend runtime, runs migrations, and consents. Official shipboard scanner also awaits approved backend runtime; physical-device/Firebase-console tasks remain blocked."
   }
 }
