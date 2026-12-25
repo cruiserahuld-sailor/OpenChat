@@ -132,8 +132,9 @@ public final class ChatActivity extends Activity {
         Futures.addCallback(future,new FutureCallback<GenerateContentResponse>(){
             @Override public void onSuccess(GenerateContentResponse response){
                 String reply=response.getText();if(reply==null||reply.trim().isEmpty())reply="I couldn't produce a reply. Please try again.";
-                transcript.add("Sailor One: "+reply);
-                runOnUiThread(()->{bubble("SAILOR ONE",reply,false);send.setEnabled(true);send.setText("SEND");});
+                final String safeReply = reply;
+                transcript.add("Sailor One: "+safeReply);
+                runOnUiThread(()->{bubble("SAILOR ONE",safeReply,false);send.setEnabled(true);send.setText("SEND");});
             }
             @Override public void onFailure(Throwable error){
                 runOnUiThread(()->{bubble("CONNECTION ISSUE","The free Gemini service is unavailable or its quota has been reached. Try later; no paid upgrade will be enabled automatically.",false);send.setEnabled(true);send.setText("SEND");});
