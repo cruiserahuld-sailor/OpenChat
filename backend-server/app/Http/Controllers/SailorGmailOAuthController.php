@@ -165,7 +165,7 @@ class SailorGmailOAuthController extends Controller
             'connected' => (bool) ($connection && $connection->connection_status === 'connected'),
             'mailbox' => $connection?->mailbox_email,
             'scope' => $connection?->granted_scope,
-            'sync_enabled' => true,
+            'sync_enabled' => (bool) ($connection && $connection->connection_status === 'connected'),
             'last_synced_at' => $connection?->last_synced_at,
             'last_history_id' => $connection?->last_history_id,
             'status' => $connection?->connection_status ?? 'disconnected',
@@ -207,7 +207,7 @@ class SailorGmailOAuthController extends Controller
 
             $listResponse = Http::withToken($accessToken)->acceptJson()->timeout(15)->get(
                 'https://gmail.googleapis.com/gmail/v1/users/me/messages',
-                ['maxResults' => 50, 'q' => 'newer_than:30d']
+                ['maxResults' => 50, 'q' => 'newer_than:30d category:primary {application interview assessment offer recruitment recruiter cruise}']
             );
             if (!$listResponse->successful()) {
                 return $this->error('Gmail could not list recent messages. No sync checkpoint was advanced.', 502);
