@@ -162,7 +162,7 @@ class SailorMailController extends Controller
                 ->where('id', $proposal->application_id)->lockForUpdate()->first();
             if (!$application) return ['error' => 'Application not found', 'status' => 404];
 
-            $progression = ['interested' => 0, 'researching' => 1, 'registered' => 2, 'enquiry' => 3, 'applied' => 4, 'assessment' => 5, 'interview' => 6, 'offer' => 7, 'joining' => 8, 'hired' => 9];
+            $progression = ['interested' => 0, 'researching' => 1, 'registered' => 2, 'enquiry' => 3, 'applied' => 4, 'assessment' => 5, 'interview' => 6, 'offer' => 7, 'joining' => 8, 'hired' => 9, 'rejected' => 10];
             $terminal = ['hired', 'rejected', 'withdrawn'];
             $currentRank = $progression[$application->status] ?? -1;
             $proposedRank = $progression[$proposal->proposed_status] ?? -1;

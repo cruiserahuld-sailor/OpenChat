@@ -122,6 +122,36 @@ class SailorMailEvidenceApiTest extends TestCase
         $this->assertSame('interview', DB::table('sailor_recruitment_applications')->where('id', $applicationId)->value('status'));
     }
 
+    public function test_owner_can_approve_a_verified_rejection_email_as_a_terminal_outcome(): void
+    {
+        $applicationId = $this->application('interview');
+        $response = $this->postJson('/api/sailor/v1/mail/evidence', [
+            'external_message_id' => 'gmail-rejection-654',
+            'sender' => 'recruitment@example.com',
+            'subject' => 'Application outcome',
+            'snippet' => 'Thank you for your time. We will not be progressing your application.',
+            'classification' => 'rejection',
+            'proposal' => [
+                'application_id' => $applicationId,
+                'status' => 'rejected',
+                'status_basis' => 'official_email',
+                'confidence' => 0.99,
+            ],
+        ])->assertCreated();
+
+        $proposalId = $response->json('proposal_id');
+        $this->assertSame('interview', DB::table('sailor_recruitment_applications')->where('id', $applicationId)->value('status'));
+
+        $this->postJson('/api/sailor/v1/mail/proposals/' . $proposalId . '/approve')
+            ->assertOk()
+            ->assertJsonPath('approved', true)
+            ->assertJsonPath('application_status', 'rejected');
+
+        $this->assertSame('rejected', DB::table('sailor_recruitment_applications')->where('id', $applicationId)->value('status'));
+        $this->assertSame(1, DB::table('sailor_recruitment_events')->where('application_id', $applicationId)->count());
+        $this->postJson('/api/sailor/v1/mail/proposals/' . $proposalId . '/approve')->assertStatus(409);
+    }
+
     public function test_owner_can_reject_a_proposal_without_changing_application_history(): void
     {
         $applicationId = $this->application('applied');
