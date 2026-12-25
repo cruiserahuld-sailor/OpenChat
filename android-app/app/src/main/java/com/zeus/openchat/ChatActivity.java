@@ -79,12 +79,13 @@ public final class ChatActivity extends Activity {
         }
     }
 
-    private void bubble(String who,String body,boolean user){
+    private LinearLayout bubble(String who,String body,boolean user){
         LinearLayout wrap=new LinearLayout(this);wrap.setOrientation(1);wrap.setPadding(dp(13),dp(11),dp(13),dp(11));wrap.setBackground(shape(user?Color.rgb(24,74,54):PANEL,16));
         wrap.addView(text(who,10,user?MINT:GREEN,true));
         TextView content=text(body,14,FG,false);content.setPadding(0,dp(5),0,0);content.setLineSpacing(dp(2),1f);wrap.addView(content);
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(7);p.leftMargin=user?dp(26):0;p.rightMargin=user?0:dp(26);messages.addView(wrap,p);
         scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
+        return wrap;
     }
 
     private String systemPrompt(){
@@ -157,7 +158,8 @@ public final class ChatActivity extends Activity {
                 .show();
             return;
         }
-        composer.setText("");bubble("YOU",message,true);addTranscript("User: "+message);
+        composer.setText("");
+        final LinearLayout pendingBubble = bubble("YOU",message,true);
         send.setEnabled(false);send.setText("…");
         Content prompt=new Content.Builder().addText(systemPrompt()+"\n\nRespond to this message: "+message).build();
         ListenableFuture<GenerateContentResponse> future=model.generateContent(prompt);
@@ -165,12 +167,21 @@ public final class ChatActivity extends Activity {
             @Override public void onSuccess(GenerateContentResponse response){
                 String reply=response.getText();if(reply==null||reply.trim().isEmpty())reply="I couldn't produce a reply. Please try again.";
                 final String safeReply = reply;
+                addTranscript("User: "+message);
                 addTranscript("Sailor One: "+safeReply);
-                runOnUiThread(()->{bubble("SAILOR ONE",safeReply,false);send.setEnabled(true);send.setText("SEND");});
+                runOnUiThread(()->{
+                    if (isFinishing() || isDestroyed()) return;
+                    bubble("SAILOR ONE",safeReply,false);
+                    send.setEnabled(true);
+                    send.setText("SEND");
+                });
             }
             @Override public void onFailure(Throwable error){
                 final String notice=diagnoseFailure(error);
                 runOnUiThread(()->{
+                    if (isFinishing() || isDestroyed()) return;
+                    messages.removeView(pendingBubble);
+                    bubble("MESSAGE NOT SENT", "Gemini did not accept this message. It has not been saved as a completed chat turn; the text has been returned to the composer for retry.", false);
                     bubble("GEMINI CONNECTION DIAGNOSTIC",notice,false);
                     composer.setText(message);
                     composer.setSelection(composer.getText().length());
