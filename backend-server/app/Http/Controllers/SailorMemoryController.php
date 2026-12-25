@@ -34,7 +34,7 @@ class SailorMemoryController extends Controller
             'verified_at' => ['nullable', 'date'],
         ]);
         $now = now();
-        $id = DB::table('sailor_memory_entries')->where('owner_key', 'primary')->where('memory_key', $data['memory_key'])->value('id') ?: (string) Str::uuid();
+        $existing = DB::table('sailor_memory_entries')->where('owner_key', 'primary')->where('memory_key', $data['memory_key'])->first();\n        $id = $existing->id ?? (string) Str::uuid();
         DB::table('sailor_memory_entries')->updateOrInsert(
             ['owner_key' => 'primary', 'memory_key' => $data['memory_key']],
             [
@@ -123,7 +123,7 @@ class SailorMemoryController extends Controller
         $data = $request->validate(['model' => ['nullable', 'string', 'max:160']]);
         $now = now();
         DB::table('sailor_ai_provider_states')->updateOrInsert(
-            ['provider' => $provider, 'model' => $data['model'] ?? null],
+            ['provider' => $provider, 'model' => $model],
             ['id' => (string) Str::uuid(), 'state' => 'available', 'last_error_code' => null, 'cooldown_until' => null, 'consecutive_failures' => 0, 'last_success_at' => $now, 'updated_at' => $now, 'created_at' => $now]
         );
         return response()->json(['provider' => $provider, 'state' => 'available']);
@@ -136,7 +136,7 @@ class SailorMemoryController extends Controller
             'error_code' => ['required', 'in:quota_exhausted,rate_limited,timeout,provider_unavailable,invalid_response,unknown'],
             'cooldown_minutes' => ['nullable', 'integer', 'min:1', 'max:1440'],
         ]);
-        $current = DB::table('sailor_ai_provider_states')->where('provider', $provider)->where('model', $data['model'] ?? null)->first();
+        $model = $data['model'] ?? 'default';\n        $current = DB::table('sailor_ai_provider_states')->where('provider', $provider)->where('model', $model)->first();
         $minutes = $data['cooldown_minutes'] ?? ($data['error_code'] === 'quota_exhausted' ? 360 : 5);
         DB::table('sailor_ai_provider_states')->updateOrInsert(
             ['provider' => $provider, 'model' => $data['model'] ?? null],
@@ -151,7 +151,7 @@ class SailorMemoryController extends Controller
                 'created_at' => $current->created_at ?? now(),
             ]
         );
-        return response()->json(['provider' => $provider, 'state' => 'cooldown', 'retry_after_minutes' => $minutes]);
+        return response()->json(['provider' => $provider, 'state' => $data['error_code'] === 'quota_exhausted' ? 'quota_exhausted' : 'cooldown', 'retry_after_minutes' => $minutes]);
     }
 
     public function recordUsage(Request $request): JsonResponse
