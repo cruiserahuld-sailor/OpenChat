@@ -108,9 +108,9 @@
       "id": "SO-006",
       "title": "Implement official-source shipboard job discovery",
       "priority": 2,
-      "status": "pending",
+      "status": "implemented_waiting_runtime",
       "depends_on": [
-        "SO-005"
+        "SO-004"
       ],
       "acceptance": [
         "Official sources registry",
@@ -119,7 +119,15 @@
         "Run history and failure states",
         "Scheduled and manual scan"
       ],
-      "next_action": "Build source registry and scan-run contract"
+      "next_action": "Owner decision: select an approved zero-cost backend runtime. Then configure the Laravel scheduler to invoke schedule:run every minute and verify real scan-run history before calling discovery live.",
+      "evidence": {
+        "verified_commit": "3adc6835f3ea36015f1c710cca5ebef1517e0eeb",
+        "backend_server_tests_run_id": 51826428755,
+        "backend_server_tests_result": "success: 50 tests, 248 assertions",
+        "backend_ci_push_run_id": 51826428977,
+        "backend_ci_pr_run_id": 51826435644,
+        "result": "Official source registry, allowlisted scanner, deduplicating upsert, scan-run history, manual command and Laravel daily schedule are implemented and CI-verified; not operational until an approved backend host runs the Laravel scheduler."
+      }
     },
     {
       "id": "SO-007",
@@ -171,6 +179,6 @@
       "job_application_submit"
     ],
     "evidence_retention_days": 30,
-    "note": "Only queue-integrity verification is currently executable. Device, Firebase-console, Gmail, job-discovery and external-action tasks remain blocked or pending until separately implemented and tested."
+    "note": "Only queue-integrity verification is currently executable. Official shipboard discovery code is implemented and CI-tested, but no backend runtime is deployed and the Laravel scheduler is not running; device, Firebase-console, Gmail, live discovery, and external-action tasks remain blocked or pending until separately configured and tested."
   }
 }
