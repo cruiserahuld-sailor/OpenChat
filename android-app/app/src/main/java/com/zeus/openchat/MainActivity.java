@@ -21,6 +21,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import com.google.firebase.FirebaseApp;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.FieldValue;
@@ -148,6 +149,10 @@ public final class MainActivity extends Activity {
         card("Secure account status","Optional Firebase sign-in is user-triggered. It creates or reuses an anonymous Firebase identity and does not upload your local job records.");
     }
     private void confirmCloudBackup(){
+        if(FirebaseApp.getApps(this).isEmpty()){
+            toast("Firebase is not configured on this installation. Your local backup remains available.");
+            return;
+        }
         FirebaseUser user=FirebaseAuth.getInstance().getCurrentUser();
         if(user==null){
             new AlertDialog.Builder(this).setTitle("Connect your secure account first")
@@ -156,7 +161,7 @@ public final class MainActivity extends Activity {
             return;
         }
         new AlertDialog.Builder(this).setTitle("Back up your pipeline to Firebase?")
-            .setMessage("This uploads your saved employer names, roles, application stages, dates, source/application links and notes to your Firebase account. It does not upload chat transcripts or identity-document numbers. Anonymous sign-in may not be recoverable after app data is cleared or the app is reinstalled; do not rely on cloud backup alone. Keep a local JSON export too. Anyone with access to this Firebase account can access the backup.")
+            .setMessage("This uploads your saved employer names, roles, application stages, dates, source/application links and notes to your Firebase account, replacing the previous cloud snapshot. It does not upload chat transcripts or identity-document numbers. Anonymous sign-in may not be recoverable after app data is cleared or the app is reinstalled; do not rely on cloud backup alone. Keep a local JSON export too. Anyone with access to this Firebase account can access the backup.")
             .setNegativeButton("CANCEL",null)
             .setPositiveButton("BACK UP NOW",(dialog,which)->uploadCloudBackup(user))
             .show();
@@ -203,6 +208,10 @@ public final class MainActivity extends Activity {
         }
     }
     private void restoreCloudBackup(){
+        if(FirebaseApp.getApps(this).isEmpty()){
+            toast("Firebase is not configured on this installation. Your local records are unchanged.");
+            return;
+        }
         FirebaseUser user=FirebaseAuth.getInstance().getCurrentUser();
         if(user==null){
             new AlertDialog.Builder(this).setTitle("Connect your secure account first")
@@ -373,7 +382,11 @@ public final class MainActivity extends Activity {
                     values.put("location",item.optString("location",""));
                     values.put("source_url",item.optString("source_url",""));
                     values.put("apply_url",item.optString("apply_url",""));
-                    values.put("status",item.optString("status","Interested"));
+                    String restoredStatus=item.optString("status","Interested");
+                    String[] allowedStatuses={"Interested","Researching","Registered","Enquiry","Applied","Assessment","Interview","Offer","Joining","Hired","Rejected","Withdrawn"};
+                    boolean validStatus=false;
+                    for(String allowed:allowedStatuses){if(allowed.equals(restoredStatus)){validStatus=true;break;}}
+                    values.put("status",validStatus?restoredStatus:"Interested");
                     values.put("notes",item.optString("notes",""));
                     values.put("created_at",item.optLong("created_at",System.currentTimeMillis()));
                     database.insertOrThrow("opportunities",null,values);
