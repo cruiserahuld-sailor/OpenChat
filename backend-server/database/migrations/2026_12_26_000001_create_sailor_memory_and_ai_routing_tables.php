@@ -18,7 +18,7 @@ return new class extends Migration
             $table->string('source_type', 48)->default('user_confirmed');
             $table->string('source_reference', 512)->nullable();
             $table->decimal('confidence', 4, 3)->default(1.000);
-            $table->boolean('active')->default(true);
+            $table->boolean('active')->default(true);\n            $table->boolean('ai_context_allowed')->default(false);
             $table->timestamp('verified_at')->nullable();
             $table->timestamps();
             $table->unique(['owner_key', 'memory_key']);
