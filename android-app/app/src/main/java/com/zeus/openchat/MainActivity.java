@@ -101,7 +101,7 @@ public final class MainActivity extends Activity {
     private void records(){
         screen("Your personal opportunity and application pipeline");
         body.addView(btn("+ SAVE A NEW OPPORTUNITY",true,this::add),new LinearLayout.LayoutParams(-1,dp(50)));
-        String[] stages={"Interested","Researching","Applied","Assessment","Interview","Offer","Joining","Hired","Rejected","Withdrawn"};
+        String[] stages={"Interested","Researching","Registered","Enquiry","Applied","Assessment","Interview","Offer","Joining","Hired","Rejected","Withdrawn"};
         Cursor c=db.all();if(!c.moveToFirst()){card("Your pipeline is ready","No saved opportunities yet. Start with official Hotel Department or onboard retail vacancies.");c.close();return;}
         do{
             long id=c.getLong(c.getColumnIndexOrThrow("id"));
@@ -165,7 +165,10 @@ public final class MainActivity extends Activity {
             insertWithStatus("Cordelia Cruises","Hotel Department CV submission","Hotel Department","Cordelia Cruises","India / Shipboard","https://www.cordeliacruises.com/","","CV email recorded as sent; awaiting response.","Enquiry");
             insertWithStatus("Viking","Cruise Hotel Department enquiry","Hotel Department","Viking","Online","https://www.vikingcruises.com/","","Email/enquiry recorded as sent. Verify attachment delivery and any response.","Enquiry");
             insertWithStatus("Ocean K","Cruise recruitment enquiry","Hotel Department","Cruise placements","India / Mumbai","","","Enquiry recorded; do not treat as an application or verified recruiter until confirmed.","Enquiry");
-            insertWithStatus("Effy","Retail recruitment enquiry","Onboard Retail","Effy","Online","https://www.effy.com/","","Direct enquiry recorded separately from the Harding+ Retail Assistant Manager application.","Enquiry");
+            insertWithStatus("Effy","Retail recruitment enquiry","Onboard Retail","Effy","Online","","","Direct enquiry recorded separately from the Harding+ Retail Assistant Manager application.","Enquiry");
+            insertWithStatus("Starboard Cruise Services","Onboard Retail opportunity","Onboard Retail","Starboard","Shipboard","","","Retail opportunity identified; submission was still pending in the last tracker snapshot. Do not mark as applied until submission is confirmed.","Researching");
+            insertWithStatus("Joncia","Cruise recruitment outreach","Hotel Department","Cruise placements","India / Mumbai","","","Outreach message recorded as sent; no role-specific application confirmation available.","Enquiry");
+            insertWithStatus("Aatlaantas","Cruise recruitment outreach","Hotel Department","Cruise placements","India / Mumbai","","","Outreach message recorded as sent; no role-specific application confirmation available.","Enquiry");
         }
         Cursor all(){return getReadableDatabase().rawQuery("SELECT * FROM opportunities ORDER BY created_at DESC",null);}
         int count(){return scalar("SELECT COUNT(*) FROM opportunities");}
