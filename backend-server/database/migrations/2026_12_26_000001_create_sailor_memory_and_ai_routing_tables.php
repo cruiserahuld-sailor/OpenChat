@@ -29,7 +29,7 @@ return new class extends Migration
         Schema::create('sailor_ai_provider_states', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->string('provider', 80);
-            $table->string('model', 160)->nullable();
+            $table->string('model', 160)->default('default');
             $table->string('state', 32)->default('available');
             $table->string('last_error_code', 80)->nullable();
             $table->timestamp('cooldown_until')->nullable();
