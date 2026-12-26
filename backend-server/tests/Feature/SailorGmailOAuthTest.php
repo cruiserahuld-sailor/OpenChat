@@ -257,9 +257,28 @@ class SailorGmailOAuthTest extends TestCase
         $this->assertSame('registered', DB::table('sailor_recruitment_applications')->where('id', $otherApplicationId)->value('status'));
         $this->assertSame('987654', DB::table('sailor_gmail_connections')->value('last_history_id'));
         $this->assertNotNull(DB::table('sailor_gmail_connections')->value('last_synced_at'));
+        $this->assertNull(DB::table('sailor_gmail_connections')->value('sync_lock_token'));
+        $this->assertNull(DB::table('sailor_gmail_connections')->value('sync_lock_expires_at'));
 
         Http::assertSent(fn ($request) => str_contains($request->url(), 'format=metadata'));
         Http::assertNotSent(fn ($request) => str_contains($request->url(), '/attachments/'));
+    }
+
+    public function test_sync_rejects_a_concurrent_request_while_an_unexpired_sync_lease_exists(): void
+    {
+        $this->connectedMailbox();
+        DB::table('sailor_gmail_connections')->update([
+            'sync_lock_token' => 'another-active-sync',
+            'sync_lock_expires_at' => now()->addMinutes(5),
+        ]);
+
+        Http::fake();
+        $response = app(SailorGmailOAuthController::class)->sync($this->ownerRequest());
+
+        $this->assertSame(409, $response->getStatusCode());
+        $this->assertStringContainsString('already in progress', mb_strtolower($response->getContent()));
+        Http::assertNothingSent();
+        $this->assertSame('another-active-sync', DB::table('sailor_gmail_connections')->value('sync_lock_token'));
     }
 
     public function test_sync_does_not_advance_checkpoint_when_a_message_metadata_fetch_fails(): void
@@ -286,6 +305,7 @@ class SailorGmailOAuthTest extends TestCase
         $this->assertSame('previous-history-id', DB::table('sailor_gmail_connections')->value('last_history_id'));
         $this->assertSame($previousSync, DB::table('sailor_gmail_connections')->value('last_synced_at'));
         $this->assertSame(0, DB::table('sailor_mail_evidence')->count());
+        $this->assertNull(DB::table('sailor_gmail_connections')->value('sync_lock_token'));
         Http::assertNotSent(fn ($request) => str_contains($request->url(), '/profile'));
     }
 
