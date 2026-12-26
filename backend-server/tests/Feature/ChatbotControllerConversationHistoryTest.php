@@ -53,6 +53,40 @@ class ChatbotControllerConversationHistoryTest extends TestCase
         });
     }
 
+    public function test_chat_view_reuses_a_valid_opaque_cookie_session_for_the_same_chatbot(): void
+    {
+        $bot = $this->createBot('cookie-session-bot');
+        $sessionId = str_repeat('f', 64);
+        $cookieName = 'chatbot_' . $bot->getId()->toString();
+
+        Cookie::shouldReceive('get')->once()->with($cookieName)->andReturn($sessionId);
+        Cookie::shouldReceive('queue')->never();
+
+        $view = (new ChatbotController())->getChatView('cookie-session-bot');
+
+        $this->assertSame($sessionId, $view->getData()['sessionId']);
+    }
+
+    public function test_chat_view_replaces_a_malformed_cookie_with_a_new_opaque_session(): void
+    {
+        $bot = $this->createBot('malformed-cookie-bot');
+        $cookieName = 'chatbot_' . $bot->getId()->toString();
+        $queuedCookie = null;
+
+        Cookie::shouldReceive('get')->once()->with($cookieName)->andReturn('not-a-valid-session');
+        Cookie::shouldReceive('queue')->once()->withArgs(function ($name, $value, $minutes) use (&$queuedCookie, $cookieName) {
+            $queuedCookie = [$name, $value, $minutes];
+            return $name === $cookieName && is_string($value) && preg_match('/^[a-f0-9]{64}$/', $value) === 1
+                && $minutes === 60 * 24 * 365;
+        });
+
+        $view = (new ChatbotController())->getChatView('malformed-cookie-bot');
+
+        $sessionId = $view->getData()['sessionId'];
+        $this->assertSame($queuedCookie[1], $sessionId);
+        $this->assertMatchesRegularExpression('/^[a-f0-9]{64}$/', $sessionId);
+    }
+
     public function test_empty_client_history_is_restored_only_for_the_matching_chatbot_and_session(): void
     {
         Http::fake([
