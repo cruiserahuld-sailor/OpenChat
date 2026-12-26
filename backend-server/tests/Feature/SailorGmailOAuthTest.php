@@ -105,6 +105,33 @@ class SailorGmailOAuthTest extends TestCase
         $this->assertSame(1, DB::table('sailor_gmail_connections')->count());
     }
 
+    public function test_callback_rejects_switching_to_a_different_mailbox_without_overwriting_existing_identity(): void
+    {
+        $this->connectedMailbox();
+        $originalRefreshToken = DB::table('sailor_gmail_connections')->value('refresh_token_encrypted');
+
+        $payload = $this->start();
+        parse_str((string) parse_url($payload['authorization_url'], PHP_URL_QUERY), $query);
+        Http::fake([
+            'oauth2.googleapis.com/token' => Http::response([
+                'access_token' => 'short-lived-access-token',
+                'refresh_token' => 'replacement-refresh-token',
+                'scope' => self::SCOPE,
+            ], 200),
+            'gmail.googleapis.com/gmail/v1/users/me/profile' => Http::response([
+                'emailAddress' => 'different-mailbox@example.com',
+            ], 200),
+        ]);
+
+        $response = $this->callGoogleCallback($query['state']);
+
+        $this->assertSame(409, $response->getStatusCode());
+        $connection = DB::table('sailor_gmail_connections')->first();
+        $this->assertSame('rahul@example.com', $connection->mailbox_email);
+        $this->assertSame($originalRefreshToken, $connection->refresh_token_encrypted);
+        $this->assertSame('connected', $connection->connection_status);
+    }
+
     public function test_callback_rejects_grants_without_exact_gmail_readonly_scope(): void
     {
         $payload = $this->start();
@@ -422,7 +449,23 @@ class SailorGmailOAuthTest extends TestCase
         $this->assertSame('rahul@example.com', $status['mailbox']);
         $this->assertTrue($status['sync_enabled']);
 
+        DB::table('sailor_gmail_connections')->update([
+            'sync_lock_token' => 'active-sync',
+            'sync_lock_expires_at' => now()->addMinutes(5),
+        ]);
+        $blockedDisconnect = $controller->disconnect($this->ownerRequest());
+        $this->assertSame(409, $blockedDisconnect->getStatusCode());
+        $this->assertSame('connected', DB::table('sailor_gmail_connections')->value('connection_status'));
+
+        DB::table('sailor_gmail_connections')->update([
+            'sync_lock_token' => null,
+            'sync_lock_expires_at' => null,
+        ]);
         $controller->disconnect($this->ownerRequest());
-        $this->assertSame(0, DB::table('sailor_gmail_connections')->where('owner_uid', self::OWNER)->count());
+        $disconnected = DB::table('sailor_gmail_connections')->where('owner_uid', self::OWNER)->first();
+        $this->assertNotNull($disconnected);
+        $this->assertSame('disconnected', $disconnected->connection_status);
+        $this->assertSame('', Crypt::decryptString($disconnected->refresh_token_encrypted));
+        $this->assertNull($disconnected->pending_page_token);
     }
 }
