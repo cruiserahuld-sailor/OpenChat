@@ -41,6 +41,19 @@ class FirebaseOwnerAuthenticationTest extends TestCase
             ->assertUnauthorized();
     }
 
+    public function test_mobile_session_rejects_a_token_that_is_not_yet_valid(): void
+    {
+        [$token, $certificate] = $this->signedToken('rahul-owner-uid', time() + 120);
+        Http::fake([
+            'www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com'
+                => Http::response(['test-key' => $certificate], 200),
+        ]);
+
+        $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->getJson('/api/sailor/v1/mobile/session')
+            ->assertUnauthorized();
+    }
+
     public function test_mobile_session_accepts_a_valid_signed_token_for_the_allowlisted_owner(): void
     {
         [$token, $certificate] = $this->signedToken('rahul-owner-uid');
@@ -80,7 +93,7 @@ class FirebaseOwnerAuthenticationTest extends TestCase
             ->assertUnauthorized();
     }
 
-    private function signedToken(string $uid): array
+    private function signedToken(string $uid, ?int $notBefore = null): array
     {
         $privateKey = openssl_pkey_new([
             'private_key_bits' => 2048,
@@ -102,6 +115,7 @@ class FirebaseOwnerAuthenticationTest extends TestCase
             'iss' => 'https://securetoken.google.com/sailor-one',
             'aud' => 'sailor-one',
             'sub' => $uid,
+            'nbf' => $notBefore ?? $now,
             'iat' => $now,
             'exp' => $now + 3600,
             'auth_time' => $now,
