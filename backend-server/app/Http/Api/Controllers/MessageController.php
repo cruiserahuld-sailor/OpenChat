@@ -11,6 +11,7 @@ use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\DB;
 
 class MessageController extends Controller
 {
@@ -162,21 +163,23 @@ class MessageController extends Controller
         $reply = $botResponse->getBotReply();
 
         if ($sessionId !== null) {
-            $userTurn = new ChatHistory();
-            $userTurn->setId(Uuid::uuid7());
-            $userTurn->setChatbotId($bot->getId());
-            $userTurn->setFromUser();
-            $userTurn->setMessage($message);
-            $userTurn->setSessionId($sessionId);
-            $userTurn->save();
+            DB::transaction(function () use ($bot, $sessionId, $message, $reply) {
+                $userTurn = new ChatHistory();
+                $userTurn->setId(Uuid::uuid7());
+                $userTurn->setChatbotId($bot->getId());
+                $userTurn->setFromUser();
+                $userTurn->setMessage($message);
+                $userTurn->setSessionId($sessionId);
+                $userTurn->save();
 
-            $botTurn = new ChatHistory();
-            $botTurn->setId(Uuid::uuid7());
-            $botTurn->setChatbotId($bot->getId());
-            $botTurn->setFromBot();
-            $botTurn->setMessage($reply);
-            $botTurn->setSessionId($sessionId);
-            $botTurn->save();
+                $botTurn = new ChatHistory();
+                $botTurn->setId(Uuid::uuid7());
+                $botTurn->setChatbotId($bot->getId());
+                $botTurn->setFromBot();
+                $botTurn->setMessage($reply);
+                $botTurn->setSessionId($sessionId);
+                $botTurn->save();
+            });
         }
 
         return response()->json(
