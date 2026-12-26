@@ -2,6 +2,9 @@ package com.zeus.openchat;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.net.Uri;
@@ -941,12 +944,40 @@ public final class MainActivity extends Activity {
         card("CDC · STCW · medical · visa","Confirm current requirements and who pays each cost with the employer and relevant authority. Requirements and charges can change; this app does not perform government-register checks.");
         card("Official reference","Directorate General of Shipping, India\nhttps://www.dgshipping.gov.in/");
         card("Backup reminder","Export your JSON backup regularly. It may contain personal job-search notes and links, so keep the file private.");
+        card("Local follow-up notifications","Sailor One can remind you about saved application follow-up dates. These reminders are processed on this phone; employer names and notes are not uploaded for notifications.");
+        gap(7);
+        body.addView(btn("ENABLE FOLLOW-UP NOTIFICATIONS",true,this::enableFollowUpNotifications),new LinearLayout.LayoutParams(-1,dp(50)));
         gap(8);
         body.addView(btn("CONNECT SECURE ACCOUNT",false,this::connectSecureAccount),new LinearLayout.LayoutParams(-1,dp(50)));
         gap(7);body.addView(btn("BACK UP TO MY PRIVATE CLOUD",false,this::confirmCloudBackup),new LinearLayout.LayoutParams(-1,dp(50)));
         gap(7);body.addView(btn("RESTORE FROM MY PRIVATE CLOUD",false,this::restoreCloudBackup),new LinearLayout.LayoutParams(-1,dp(50)));
         card("Secure account status","Optional Firebase sign-in is user-triggered. It creates or reuses an anonymous Firebase identity and does not upload your local job records.");
     }
+    private void enableFollowUpNotifications(){
+        if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},77);
+            return;
+        }
+        runFollowUpReminderCheck();
+    }
+
+    private void runFollowUpReminderCheck(){
+        OneTimeWorkRequest request=new OneTimeWorkRequest.Builder(FollowUpReminderWorker.class).build();
+        WorkManager.getInstance(this).enqueue(request);
+        toast("Follow-up reminder check queued on this phone.");
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){
+        super.onRequestPermissionsResult(requestCode,permissions,grantResults);
+        if(requestCode==77){
+            if(grantResults.length>0 && grantResults[0]==PackageManager.PERMISSION_GRANTED){
+                runFollowUpReminderCheck();
+            }else{
+                toast("Notifications remain off. You can still view follow-up dates in your pipeline.");
+            }
+        }
+    }
+
     private void confirmCloudBackup(){
         if(FirebaseApp.getApps(this).isEmpty()){
             toast("Firebase is not configured on this installation. Your local backup remains available.");
