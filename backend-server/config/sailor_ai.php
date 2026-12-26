@@ -35,4 +35,5 @@ return [
     'timeout_seconds' => (int) env('SAILOR_AI_TIMEOUT_SECONDS', 25),
     'max_output_tokens' => (int) env('SAILOR_AI_MAX_OUTPUT_TOKENS', 1200),
     'memory_limit' => (int) env('SAILOR_AI_MEMORY_LIMIT', 25),
+    'context_char_limit' => (int) env('SAILOR_AI_CONTEXT_CHAR_LIMIT', 12000),
 ];
