@@ -22,6 +22,7 @@ import com.google.common.util.concurrent.Futures;
 import com.google.common.util.concurrent.ListenableFuture;
 import com.google.common.util.concurrent.MoreExecutors;
 import com.google.firebase.FirebaseApp;
+import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.appcheck.FirebaseAppCheck;
 import com.google.firebase.ai.FirebaseAI;
 import com.google.firebase.ai.GenerativeModel;
@@ -45,6 +46,7 @@ public final class ChatActivity extends Activity {
     private EditText composer;
     private Button send;
     private GenerativeModelFutures model;
+    private SailorApiClient apiClient;
     private boolean privacyAcknowledged = false;
     private volatile boolean chatMemoryAvailable = true;
     private boolean chatMemoryWarningShown = false;
@@ -73,6 +75,7 @@ public final class ChatActivity extends Activity {
         send=button("SEND",this::sendMessage);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(dp(78),dp(52));sp.leftMargin=dp(8);bar.addView(send,sp);root.addView(bar);
         setContentView(root);
         restoreTranscript();
+        apiClient = new SailorApiClient();
         if(FirebaseApp.getApps(this).isEmpty()){
             bubble("SETUP REQUIRED","Sailor One needs its Firebase project configuration before AI chat can connect. Add your own google-services.json after completing the no-card Firebase setup.",false);
             send.setEnabled(false);
@@ -83,8 +86,9 @@ public final class ChatActivity extends Activity {
                 send.setEnabled(chatMemoryAvailable);
                 if(transcript.isEmpty() && chatMemoryAvailable) bubble("SAILOR ONE","Hi! I'm ready to help with Hotel Department and onboard retail applications. Tell me about a vacancy, recruiter message, assessment or follow-up. I won't claim an application was submitted unless you confirm it.",false);
             } catch(Exception e) {
-                bubble("CONNECTION ISSUE","Firebase AI could not initialise. Check that AI Logic is enabled for the Gemini Developer API on the Spark plan and that Firebase is configured.",false);
-                send.setEnabled(false);
+                bubble("GEMINI UNAVAILABLE","Gemini could not initialise. Sailor One will try the secure backend AI route when it is configured and this device has an authenticated owner session.",false);
+                send.setEnabled(chatMemoryAvailable && apiClient.isConfigured()
+                        && FirebaseAuth.getInstance().getCurrentUser() != null);
             }
         }
     }
@@ -225,29 +229,61 @@ public final class ChatActivity extends Activity {
             }
             @Override public void onFailure(Throwable error){
                 final String notice=diagnoseFailure(error);
-                runOnUiThread(()->{
-                    if (isFinishing() || isDestroyed()) return;
-                    messages.removeView(pendingBubble);
-                    bubble("MESSAGE NOT SENT", "Gemini did not accept this message. It has not been saved as a completed chat turn; the text has been returned to the composer for retry.", false);
-                    bubble("GEMINI CONNECTION DIAGNOSTIC",notice,false);
-                    composer.setText(message);
-                    composer.setSelection(composer.getText().length());
-                    send.setEnabled(chatMemoryAvailable);
-                    send.setText("RETRY");
-                });
+                runOnUiThread(()->tryBackendFallback(message,pendingBubble,notice));
             }
             },MoreExecutors.directExecutor());
         } catch (RuntimeException error) {
+            tryBackendFallback(message,pendingBubble,diagnoseFailure(error));
+        }
+    }
+
+    private void tryBackendFallback(String message, LinearLayout pendingBubble, String geminiDiagnostic) {
+        if (isFinishing() || isDestroyed()) return;
+        if (apiClient == null || !apiClient.isConfigured()
+                || FirebaseAuth.getInstance().getCurrentUser() == null) {
             messages.removeView(pendingBubble);
+            bubble("MESSAGE NOT SENT","Gemini failed and the secure backend fallback is not configured or this device has no authenticated owner session. Your message has not been saved as a completed turn.",false);
+            bubble("GEMINI DIAGNOSTIC",geminiDiagnostic,false);
             composer.setText(message);
             composer.setSelection(composer.getText().length());
-            bubble("MESSAGE NOT SENT",
-                    "Gemini could not start this request. The text has been returned to the composer and was not saved as a completed chat turn.",
-                    false);
-            bubble("GEMINI CONNECTION DIAGNOSTIC", diagnoseFailure(error), false);
             send.setEnabled(chatMemoryAvailable);
             send.setText("RETRY");
+            return;
         }
+
+        send.setEnabled(false);
+        send.setText("BACKUP AI…");
+        apiClient.respond(FirebaseAuth.getInstance().getCurrentUser(),message,"general",
+                new SailorApiClient.Callback() {
+                    @Override public void onSuccess(org.json.JSONObject response) {
+                        if (isFinishing() || isDestroyed()) return;
+                        org.json.JSONObject data=response.optJSONObject("data");
+                        String reply=data==null?"":data.optString("text","");
+                        if (reply.trim().isEmpty()) {
+                            onError("The backend AI returned an empty response.");
+                            return;
+                        }
+                        String provider=data.optString("provider","configured fallback");
+                        String modelName=data.optString("model","");
+                        addTranscript("User: "+message);
+                        addTranscript("Sailor One: "+reply);
+                        bubble("SAILOR ONE  /  "+provider+(modelName.isEmpty()?"":" • "+modelName),reply,false);
+                        send.setEnabled(chatMemoryAvailable);
+                        send.setText("SEND");
+                    }
+
+                    @Override public void onError(String backendError) {
+                        if (isFinishing() || isDestroyed()) return;
+                        messages.removeView(pendingBubble);
+                        bubble("MESSAGE NOT SENT","Gemini failed and the secure backend fallback could not answer. Your message has not been saved as a completed turn.",false);
+                        bubble("GEMINI DIAGNOSTIC",geminiDiagnostic,false);
+                        bubble("BACKEND FALLBACK",backendError,false);
+                        composer.setText(message);
+                        composer.setSelection(composer.getText().length());
+                        send.setEnabled(chatMemoryAvailable);
+                        send.setText("RETRY");
+                    }
+                });
     }
 
     private void restoreTranscript() {
