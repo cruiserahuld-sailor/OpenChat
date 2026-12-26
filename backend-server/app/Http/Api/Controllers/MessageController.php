@@ -19,7 +19,6 @@ class MessageController extends Controller
         try {
             $this->validate($request, [
                 'message' => 'required|string|max:255',
-                'history' => 'sometimes|array',
             ]);
 
             $botToken = $request->header('X-Bot-Token');
@@ -85,7 +84,8 @@ class MessageController extends Controller
     {
         $this->validate($request, [
             'content' => 'required|string|max:255',
-            'history' => 'sometimes|array',
+            'history' => 'sometimes|array|max:40',
+            'history.*' => 'string|max:10000',
             'type' => 'in:text,button,email,emoji'
         ]);
 
