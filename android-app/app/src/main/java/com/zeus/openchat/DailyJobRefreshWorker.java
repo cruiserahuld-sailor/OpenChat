@@ -128,6 +128,7 @@ public final class DailyJobRefreshWorker extends Worker {
             editor.putInt("job_scan_sources_checked", latestScan.optInt("sources_checked", 0));
             editor.putInt("job_scan_new_jobs", latestScan.optInt("new_jobs", 0));
             editor.putString("job_scan_summary", latestScan.optString("summary", ""));
+            editor.putString("job_scan_error", latestScan.optString("error_message", ""));
         }
         editor.apply();
         return Result.success();
