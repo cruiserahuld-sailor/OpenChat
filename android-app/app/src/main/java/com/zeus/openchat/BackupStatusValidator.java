@@ -47,9 +47,19 @@ final class BackupStatusValidator {
                     || (scheme.equals("https") && port == 443)) port = -1;
 
             String query = withoutTrackingParameters(uri.getRawQuery());
-            URI canonical = new URI(scheme, uri.getRawUserInfo(), host, port,
-                    uri.getRawPath(), query, null);
-            return canonical.toASCIIString();
+            // Compose from raw URI components so existing percent-escapes are not
+            // double-encoded by the multi-argument URI constructor.
+            StringBuilder canonical = new StringBuilder(scheme).append("://");
+            if (uri.getRawUserInfo() != null) canonical.append(uri.getRawUserInfo()).append('@');
+            if (host.indexOf(':') >= 0 && !host.startsWith("[")) {
+                canonical.append('[').append(host).append(']');
+            } else {
+                canonical.append(host);
+            }
+            if (port >= 0) canonical.append(':').append(port);
+            if (uri.getRawPath() != null) canonical.append(uri.getRawPath());
+            if (query != null) canonical.append('?').append(query);
+            return canonical.toString();
         } catch (URISyntaxException | IllegalArgumentException ex) {
             // Invalid or non-HTTP source values are compared exactly after trimming;
             // never guess that two malformed references identify the same vacancy.
