@@ -66,13 +66,29 @@ class SailorExecutionController extends Controller
 
     public function pendingActions(): JsonResponse
     {
+        $actions = SailorActionRequest::query()
+            ->where('status', 'pending_approval')
+            ->latest()
+            ->limit(50)
+            ->get();
+
+        $actions->each(function (SailorActionRequest $action): void {
+            if ($action->action_type !== 'prepare_application_pack') {
+                return;
+            }
+
+            $job = SailorJobLead::query()->find($action->input['job_lead_id'] ?? null);
+            $action->setAttribute('job', $job ? [
+                'company' => $job->company,
+                'role' => $job->role,
+                'cruise_line' => $job->cruise_line,
+                'source_url' => $job->source_url,
+            ] : null);
+        });
+
         return response()->json([
-            'data' => SailorActionRequest::query()
-                ->where('status', 'pending_approval')
-                ->latest()
-                ->limit(50)
-                ->get(),
-        ]);
+            'data' => $actions,
+        ], 200, ['Cache-Control' => 'no-store']);
     }
 
     public function requestApplicationPack(Request $request): JsonResponse
