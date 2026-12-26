@@ -137,7 +137,8 @@ class ChatbotController extends Controller
 
         // Get the question and requested context.
         $question = $request->getMessage();
-        $history = $request->getHistory();
+        // Client-supplied transcripts are untrusted. Conversation context is restored only from the server-side store.
+        $history = [];
         $mode = $request->getMode();
         $initialPrompt = $bot->getPromptMessage();
 
@@ -150,7 +151,7 @@ class ChatbotController extends Controller
 
         // If a client has no local context (for example after an MCP bridge restart),
         // restore only this chatbot's messages from this exact visitor session.
-        if (empty($history) && !is_null($sessionId)) {
+        if (!is_null($sessionId)) {
             $history = ChatHistory::where('chatbot_id', $bot->getId()->toString())
                 ->where('session_id', $sessionId)
                 ->orderByDesc('created_at')
