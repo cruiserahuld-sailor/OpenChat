@@ -573,18 +573,54 @@ class SailorGmailOAuthController extends Controller
             return $this->error('A Gmail sync is in progress. Wait for it to finish before disconnecting.', 409);
         }
 
-        // Retain the mailbox identity so a later OAuth flow cannot silently attach
-        // a different account to the same evidence and pagination history.
+        // Disable local synchronization immediately, but attempt Google's OAuth
+        // revocation endpoint before discarding the only server-side refresh token.
+        // If Google is unreachable, retain the encrypted token in a non-syncable
+        // state so the owner can retry revocation instead of silently leaking a grant.
+        $refreshToken = '';
+        try {
+            $refreshToken = Crypt::decryptString((string) $connection->refresh_token_encrypted);
+        } catch (Throwable $error) {
+            report($error);
+        }
+
+        $revoked = $refreshToken === '';
+        if ($refreshToken !== '') {
+            try {
+                $revokeResponse = Http::asForm()->acceptJson()->timeout(10)->post(
+                    'https://oauth2.googleapis.com/revoke',
+                    ['token' => $refreshToken]
+                );
+                $revoked = $revokeResponse->successful();
+            } catch (Throwable $error) {
+                report($error);
+                $revoked = false;
+            }
+        }
+
         DB::table('sailor_gmail_connections')->where('id', $connection->id)->update([
-            'refresh_token_encrypted' => Crypt::encryptString(''),
-            'connection_status' => 'disconnected',
+            'refresh_token_encrypted' => $revoked ? Crypt::encryptString('') : $connection->refresh_token_encrypted,
+            'connection_status' => $revoked ? 'disconnected' : 'revocation_pending',
             'pending_page_token' => null,
             'sync_lock_token' => null,
             'sync_lock_expires_at' => null,
             'updated_at' => now(),
         ]);
 
-        return response()->json(['disconnected' => true], 200, ['Cache-Control' => 'no-store']);
+        if (!$revoked) {
+            return response()->json([
+                'disconnected' => true,
+                'google_revocation_confirmed' => false,
+                'revocation_pending' => true,
+                'message' => 'Local Gmail sync is disabled, but Google could not confirm grant revocation. Retry disconnect or revoke Sailor One access in your Google Account security settings.',
+            ], 202, ['Cache-Control' => 'no-store']);
+        }
+
+        return response()->json([
+            'disconnected' => true,
+            'google_revocation_confirmed' => true,
+            'revocation_pending' => false,
+        ], 200, ['Cache-Control' => 'no-store']);
     }
 
     private function error(string $message, int $status): JsonResponse
