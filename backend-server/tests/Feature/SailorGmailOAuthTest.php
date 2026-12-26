@@ -105,6 +105,33 @@ class SailorGmailOAuthTest extends TestCase
         $this->assertSame(1, DB::table('sailor_gmail_connections')->count());
     }
 
+    public function test_callback_cannot_overwrite_refresh_token_while_google_revocation_is_pending(): void
+    {
+        $this->connectedMailbox();
+        DB::table('sailor_gmail_connections')->update(['connection_status' => 'revocation_pending']);
+        $originalRefreshToken = DB::table('sailor_gmail_connections')->value('refresh_token_encrypted');
+
+        $payload = $this->start();
+        parse_str((string) parse_url($payload['authorization_url'], PHP_URL_QUERY), $query);
+        Http::fake([
+            'oauth2.googleapis.com/token' => Http::response([
+                'access_token' => 'short-lived-access-token',
+                'refresh_token' => 'replacement-refresh-token',
+                'scope' => self::SCOPE,
+            ], 200),
+            'gmail.googleapis.com/gmail/v1/users/me/profile' => Http::response([
+                'emailAddress' => 'rahul@example.com',
+            ], 200),
+        ]);
+
+        $response = $this->callGoogleCallback($query['state']);
+
+        $this->assertSame(409, $response->getStatusCode());
+        $connection = DB::table('sailor_gmail_connections')->first();
+        $this->assertSame('revocation_pending', $connection->connection_status);
+        $this->assertSame($originalRefreshToken, $connection->refresh_token_encrypted);
+    }
+
     public function test_callback_rejects_switching_to_a_different_mailbox_without_overwriting_existing_identity(): void
     {
         $this->connectedMailbox();
