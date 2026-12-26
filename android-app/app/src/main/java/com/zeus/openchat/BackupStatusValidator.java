@@ -34,7 +34,9 @@ final class BackupStatusValidator {
         for (int i = newestFirst.size() - 1; i >= 0; i--) {
             StatusEvent event = newestFirst.get(i);
             if (event == null || !backupId.equals(event.opportunityId)) continue;
-            if (!isAllowedStatus(event.toStatus) || event.changedAt <= 0L
+            if (!isAllowedStatus(event.toStatus)
+                    || (event.fromStatus != null && !isAllowedStatus(event.fromStatus))
+                    || event.changedAt <= 0L
                     || (matched > 0 && event.changedAt < previousChangedAt)) {
                 return false;
             }
