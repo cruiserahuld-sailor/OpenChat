@@ -531,7 +531,7 @@
         "Daily digest",
         "No auto-send or auto-submit"
       ],
-      "next_action": "Build and test the Android approval queue against the authenticated mobile API; then add daily command-centre scan health, reminders and notification controls.",
+      "next_action": "Run Android build/unit tests and validate notification permission/worker behaviour; then add scan-health and approval reminders to the command centre.",
       "evidence": {
         "initial_approval_queue": {
           "backend_commit": "a8cd053b042579e1045dc328c57ed8b054839f49",
@@ -547,6 +547,23 @@
             "Feature test covers safe job summary, hidden private input/result and rejection replay."
           ],
           "verification": "Source-reviewed across backend controller, API client, Android activity and feature test. No Gradle, PHP lint, PHPUnit or runtime execution yet."
+        },
+        "local_follow_up_notifications": {
+          "commit": "b9ffa2285d52a09e2618c99c7fa215ca72de336c",
+          "files": [
+            "android-app/app/src/main/java/com/zeus/openchat/FollowUpReminderWorker.java",
+            "android-app/app/src/main/java/com/zeus/openchat/SailorOneApp.java",
+            "android-app/app/src/main/java/com/zeus/openchat/MainActivity.java",
+            "android-app/app/src/main/AndroidManifest.xml"
+          ],
+          "changes": [
+            "Adds an opt-in Android 13+ POST_NOTIFICATIONS permission flow from Safety settings.",
+            "Schedules a unique daily WorkManager job independently of backend availability.",
+            "Reads only local SQLite opportunity follow-up dates and issues due/overdue reminders.",
+            "Deduplicates notification delivery by opportunity and due-date value.",
+            "Does not contact a server or upload company/role details."
+          ],
+          "verification": "Source-reviewed only. Gradle/JUnit and physical-device notification tests remain outstanding."
         }
       }
     }
