@@ -172,7 +172,7 @@ class ScanSailorJobSources extends Command
         if (!$parts || strtolower((string) ($parts['scheme'] ?? '')) !== 'https'
             || empty($parts['host']) || isset($parts['user']) || isset($parts['pass'])
             || (isset($parts['port']) && (int) $parts['port'] !== 443)) {
-            throw new \\RuntimeException('Only credential-free HTTPS source URLs on the default port are permitted.');
+            throw new \RuntimeException('Only credential-free HTTPS source URLs on the default port are permitted.');
         }
         return $url;
     }
