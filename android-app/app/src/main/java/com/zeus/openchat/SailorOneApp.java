@@ -18,6 +18,7 @@ public final class SailorOneApp extends Application {
         if (BuildConfig.SAILOR_API_BASE_URL != null && !BuildConfig.SAILOR_API_BASE_URL.trim().isEmpty()) {
             scheduleDailyJobRefresh();
         }
+        scheduleFollowUpReminders();
         if (app != null) {
             try {
                 // Install the build-variant-specific provider before any Firebase product is used.
@@ -27,6 +28,16 @@ public final class SailorOneApp extends Application {
                 Log.e("SailorOne", "App Check provider installation failed.", error);
             }
         }
+    }
+
+    private void scheduleFollowUpReminders() {
+        PeriodicWorkRequest request = new PeriodicWorkRequest.Builder(
+                FollowUpReminderWorker.class, 24, TimeUnit.HOURS, 1, TimeUnit.HOURS)
+                .build();
+        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
+                "sailor-one-local-follow-up-reminders",
+                ExistingPeriodicWorkPolicy.KEEP,
+                request);
     }
 
     private void scheduleDailyJobRefresh() {
