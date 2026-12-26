@@ -133,7 +133,10 @@ class SailorExecutionControllerTest extends TestCase
 
         $this->withHeaders($headers)->getJson('/api/sailor/v1/actions/pending')
             ->assertOk()
-            ->assertJsonCount(1, 'data');
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.job.company', 'Example Cruise Line')
+            ->assertJsonPath('data.0.job.role', 'Guest Services Associate')
+            ->assertJsonMissingPath('data.0.job.source_payload');
 
         $response = $this->withHeaders($headers)->postJson('/api/sailor/v1/actions/' . $request['id'] . '/approve')
             ->assertOk()
