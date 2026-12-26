@@ -271,7 +271,7 @@ public final class MainActivity extends Activity {
                             + (verified.isEmpty() ? "not reported" : verified)
                             + (flags == null || flags.length() == 0 ? "" : "\nSource integrity flags require manual review.");
                     db.insert(company, role, department, lead.optString("cruise_line", ""),
-                            location, sourceUrl, applyUrl, notes);
+                            location, sourceUrl, applyUrl, notes, 0L);
                     toast("Job saved to your local pipeline. No application was submitted.");
                     records();
                 }), new LinearLayout.LayoutParams(-1, dp(46)));
