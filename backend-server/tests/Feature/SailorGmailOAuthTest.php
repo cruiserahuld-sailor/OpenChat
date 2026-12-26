@@ -262,6 +262,55 @@ class SailorGmailOAuthTest extends TestCase
         Http::assertNotSent(fn ($request) => str_contains($request->url(), '/attachments/'));
     }
 
+    public function test_sync_does_not_advance_checkpoint_when_a_message_metadata_fetch_fails(): void
+    {
+        $this->connectedMailbox();
+        $previousSync = now()->subHour()->toDateTimeString();
+        DB::table('sailor_gmail_connections')->update([
+            'last_history_id' => 'previous-history-id',
+            'last_synced_at' => $previousSync,
+        ]);
+
+        Http::fakeSequence()
+            ->push(['access_token' => 'ephemeral-access-token'], 200)
+            ->push(['messages' => [['id' => 'message-failed']], 'resultSizeEstimate' => 1], 200)
+            ->push(['error' => 'temporary_failure'], 503);
+
+        $response = app(SailorGmailOAuthController::class)->sync($this->ownerRequest());
+        $body = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertTrue($body['partial']);
+        $this->assertSame(1, $body['failed']);
+        $this->assertFalse($body['next_page_available']);
+        $this->assertSame('previous-history-id', DB::table('sailor_gmail_connections')->value('last_history_id'));
+        $this->assertSame($previousSync, DB::table('sailor_gmail_connections')->value('last_synced_at'));
+        $this->assertSame(0, DB::table('sailor_mail_evidence')->count());
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), '/profile'));
+    }
+
+    public function test_sync_does_not_advance_checkpoint_when_another_results_page_exists(): void
+    {
+        $this->connectedMailbox();
+        Http::fakeSequence()
+            ->push(['access_token' => 'ephemeral-access-token'], 200)
+            ->push([
+                'messages' => [],
+                'nextPageToken' => 'next-page-token',
+                'resultSizeEstimate' => 51,
+            ], 200);
+
+        $response = app(SailorGmailOAuthController::class)->sync($this->ownerRequest());
+        $body = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertTrue($body['partial']);
+        $this->assertTrue($body['next_page_available']);
+        $this->assertNull(DB::table('sailor_gmail_connections')->value('last_history_id'));
+        $this->assertNull(DB::table('sailor_gmail_connections')->value('last_synced_at'));
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), '/profile'));
+    }
+
     public function test_invalid_refresh_token_requires_reconnection_without_advancing_sync(): void
     {
         $this->connectedMailbox();
