@@ -473,9 +473,9 @@ public final class MainActivity extends Activity {
                     JSONObject job = item.optJSONObject("job");
                     String employer = job == null ? "Opportunity unavailable" : job.optString("company", "Employer");
                     String role = job == null ? "Role unavailable" : job.optString("role", "Role");
-                    String detail = "Action: " + type + "\\nOpportunity: " + employer + " · " + role
-                            + "\\nRequested: " + item.optString("created_at", "Date unavailable")
-                            + "\\nApproval generates a draft only. No external submission will occur.";
+                    String detail = "Action: " + type + "\nOpportunity: " + employer + " · " + role
+                            + "\nRequested: " + item.optString("created_at", "Date unavailable")
+                            + "\nApproval generates a draft only. No external submission will occur.";
                     card("REVIEW REQUEST", detail);
                     if (id.matches("[a-fA-F0-9-]{36}")) {
                         body.addView(btn("APPROVE · GENERATE DRAFT", true,
@@ -506,8 +506,8 @@ public final class MainActivity extends Activity {
                                 }
                                 card("DRAFT GENERATED · NOT SUBMITTED",
                                         result.optString("company", "Employer") + " · " + result.optString("role", "Role")
-                                                + "\\n\\n" + result.optString("cover_letter_draft", "Draft unavailable")
-                                                + "\\n\\n" + result.optString("next_step", "Review before any external use."));
+                                                + "\n\n" + result.optString("cover_letter_draft", "Draft unavailable")
+                                                + "\n\n" + result.optString("next_step", "Review before any external use."));
                                 toast("Draft generated inside Sailor One. Nothing was submitted.");
                             }
                             @Override public void onError(String message) {
