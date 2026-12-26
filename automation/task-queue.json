@@ -102,7 +102,7 @@
         "Document plaintext SQLite and App Check limitations",
         "Run original web workflow regression tests"
       ],
-      "next_action": "Run Android, backend and MCP CI on latest head. Backend fallback can only be exercised after an HTTPS backend URL and Firebase owner UID are configured and at least one genuinely free provider is explicitly enabled. OpenAI API is not enabled because no no-cost/no-billing entitlement has been verified.",
+      "next_action": "Run Android, backend and MCP CI against the exact current branch head. Inspect any failure before changing code; no APK or integration success claim until verified.",
       "evidence": {
         "review_commit": "606362576e5bf94360109a2d9ac45e00f63df6ae",
         "mobile_auth_routes_commit": "79bfa83d12a35775e7d4728f92946116e8ad99e4",
@@ -205,6 +205,17 @@
             ],
             "verification": "Three test methods are present, including the new quota failover and unverified-provider fail-closed cases. A doubled global namespace separator found during static review was corrected in commit 49c64e6. Tests remain unexecuted pending backend CI.",
             "syntax_review_commit": "49c64e65cc1314e9ffbc15012901335a2d10d7ae"
+          },
+          "android_gemini_unavailable_fix": {
+            "commits": [
+              "e94ba34c0de3bad7e25922724d4ea093c16c8de8",
+              "a62def19adbd9ee1f03f9f77b88332282cb160e5",
+              "c35b45f991ad3164c88ea7aa2c507a618028d075",
+              "78ce5e1cdb3eb8cf98c24de97601f646c4c3a29e"
+            ],
+            "issue_found": "Static review found an early return when model==null, which prevented the newly added backend fallback from running after Gemini initialisation failure.",
+            "fix": "Android now allows the authenticated backend route when Gemini is unavailable, the HTTPS backend is configured and a Firebase owner is signed in. The AI privacy disclosure now covers either provider. Provider selection logic is isolated in AiProviderPolicy.",
+            "regression_tests": "Five pure-Java JUnit tests cover the positive fallback case and fail-closed cases for available Gemini, missing backend URL and missing owner authentication. Tests authored, not run."
           }
         }
       }
@@ -213,7 +224,7 @@
       "id": "SO-005",
       "title": "Connect Android chat to backend provider router",
       "priority": 2,
-      "status": "pending",
+      "status": "implemented_waiting_runtime",
       "depends_on": [
         "SO-003",
         "SO-004"
@@ -224,7 +235,18 @@
         "Failover tested",
         "Memory survives provider changes"
       ],
-      "next_action": "Design UID-scoped API migration"
+      "next_action": "Static implementation now connects Android chat to the authenticated owner-only backend AI endpoint and routes Gemini failures (including Gemini initialisation failure) to the existing free-provider router. Runtime gate: configure HTTPS backend URL and Firebase owner auth; then validate with a configured, explicitly free-confirmed provider. CI/build and device test remain outstanding.",
+      "evidence": {
+        "android_integration_commits": [
+          "690c4a93361e3063dd89acbffa933b696c83984b",
+          "e94ba34c0de3bad7e25922724d4ea093c16c8de8",
+          "a62def19adbd9ee1f03f9f77b88332282cb160e5",
+          "c35b45f991ad3164c88ea7aa2c507a618028d075",
+          "78ce5e1cdb3eb8cf98c24de97601f646c4c3a29e"
+        ],
+        "provider_policy_tests": 5,
+        "verification": "Static source review only. Gradle/JUnit, backend Laravel tests, live Firebase owner auth, HTTPS backend request and physical-device behaviour are unverified."
+      }
     },
     {
       "id": "SO-006",
@@ -332,6 +354,6 @@
       "job_application_submit"
     ],
     "evidence_retention_days": 30,
-    "note": "Backup merge now compares conservatively canonicalized source URLs (host/scheme case, default ports, fragments and known tracking parameters) while preserving requisition paths and meaningful query identifiers. Backup status history is reinserted oldest-first so SQLite's auto-increment IDs preserve the export's newest-first equal-timestamp tie-break order. Fifteen JUnit test methods are present in BackupStatusValidatorTest.java. Eleven local javac smoke scenarios passed for URL canonicalization and import ordering; not a Gradle/JUnit run. Latest exact-head push/PR workflow lookups and commit statuses return zero records; no workflow-dispatch tool is available. Backend feature tests, Gradle build and physical-device validation remain unverified. No merge, deployment or paid service activation. Public browser chat's ignored client transcript is now bounded to 40 entries and 10,000 characters per entry, with two regression tests. Backend tests remain unrun pending exact-head CI. The MCP workflow now also exposes workflow_dispatch with contents:read permissions, enabling manual validation. Backend browser chat now bounds ignored client history to 40 entries / 10,000 characters each, with two negative-path regression tests. These tests are not yet CI-verified. Backup validation now distinguishes a missing from_status property from an explicit null baseline. Android encrypted chat persistence now fails closed: unreadable/truncated archives are preserved, sending pauses, and failed writes are surfaced instead of silently continuing. These new Android changes are static-reviewed but not yet Gradle/JUnit or device-verified. Additional 26 Dec review: encrypted chat archive loading now refuses to generate a replacement Keystore key if its alias is missing; synchronous Gemini request-start exceptions restore the composer and retry state. Commits 80197bf and 354e7c7. Static review only; no Android runtime or exact-head CI verification. Additional database/identity review: manual Pipeline create/edit duplicate checks now share the conservative source-URL canonicalizer with backup import, preventing divergent dedupe decisions for equivalent tracked URLs. Commit b054aec. Static review only; Android DB integration tests and device validation remain outstanding. Additional 26 Dec backend review: browser cookie session fallback now accepts only the exact 64-character lowercase hexadecimal opaque ID format, and both legacy browser chat and public widget API persist user/assistant turns transactionally. Commits dc8d475 and 303b111. Static review only; exact-head Laravel CI and live cookie/session tests remain unverified. Additional 26 Dec SQLite integrity review: LocalDb now enables SQLite foreign-key enforcement on each configured connection, so the declared status-history foreign key and cascade semantics are active rather than inert schema metadata. Commit 7d5aa5a; runtime validation remains outstanding. 26 Dec AI reliability change: Android chat now falls back to the authenticated Sailor One backend router when Gemini fails or request startup throws. It uses Firebase ID-token auth and embeds no provider secret in the APK. Fallback remains dormant until HTTPS backend URL + owner auth are configured; all backend providers remain fail-closed unless explicitly enabled as free/no-billing. Commit 690c4a9. Static review only; integration tests remain outstanding. Additional AI routing coverage committed: backend tests now assert persistent Gemini quota cooldown + fallback to the next free-confirmed provider, and fail-closed behavior when only an unverified/paid provider is configured. Commit 5558e63. Tests are authored but unexecuted; no claim of CI success. Static review caught and corrected a doubled leading namespace separator in the new PHP RuntimeException catch clause (commit 49c64e6). Test methods are authored, not executed."
+    "note": "Backup merge now compares conservatively canonicalized source URLs (host/scheme case, default ports, fragments and known tracking parameters) while preserving requisition paths and meaningful query identifiers. Backup status history is reinserted oldest-first so SQLite's auto-increment IDs preserve the export's newest-first equal-timestamp tie-break order. Fifteen JUnit test methods are present in BackupStatusValidatorTest.java. Eleven local javac smoke scenarios passed for URL canonicalization and import ordering; not a Gradle/JUnit run. Latest exact-head push/PR workflow lookups and commit statuses return zero records; no workflow-dispatch tool is available. Backend feature tests, Gradle build and physical-device validation remain unverified. No merge, deployment or paid service activation. Public browser chat's ignored client transcript is now bounded to 40 entries and 10,000 characters per entry, with two regression tests. Backend tests remain unrun pending exact-head CI. The MCP workflow now also exposes workflow_dispatch with contents:read permissions, enabling manual validation. Backend browser chat now bounds ignored client history to 40 entries / 10,000 characters each, with two negative-path regression tests. These tests are not yet CI-verified. Backup validation now distinguishes a missing from_status property from an explicit null baseline. Android encrypted chat persistence now fails closed: unreadable/truncated archives are preserved, sending pauses, and failed writes are surfaced instead of silently continuing. These new Android changes are static-reviewed but not yet Gradle/JUnit or device-verified. Additional 26 Dec review: encrypted chat archive loading now refuses to generate a replacement Keystore key if its alias is missing; synchronous Gemini request-start exceptions restore the composer and retry state. Commits 80197bf and 354e7c7. Static review only; no Android runtime or exact-head CI verification. Additional database/identity review: manual Pipeline create/edit duplicate checks now share the conservative source-URL canonicalizer with backup import, preventing divergent dedupe decisions for equivalent tracked URLs. Commit b054aec. Static review only; Android DB integration tests and device validation remain outstanding. Additional 26 Dec backend review: browser cookie session fallback now accepts only the exact 64-character lowercase hexadecimal opaque ID format, and both legacy browser chat and public widget API persist user/assistant turns transactionally. Commits dc8d475 and 303b111. Static review only; exact-head Laravel CI and live cookie/session tests remain unverified. Additional 26 Dec SQLite integrity review: LocalDb now enables SQLite foreign-key enforcement on each configured connection, so the declared status-history foreign key and cascade semantics are active rather than inert schema metadata. Commit 7d5aa5a; runtime validation remains outstanding. 26 Dec AI reliability change: Android chat now falls back to the authenticated Sailor One backend router when Gemini fails or request startup throws. It uses Firebase ID-token auth and embeds no provider secret in the APK. Fallback remains dormant until HTTPS backend URL + owner auth are configured; all backend providers remain fail-closed unless explicitly enabled as free/no-billing. Commit 690c4a9. Static review only; integration tests remain outstanding. Additional AI routing coverage committed: backend tests now assert persistent Gemini quota cooldown + fallback to the next free-confirmed provider, and fail-closed behavior when only an unverified/paid provider is configured. Commit 5558e63. Tests are authored but unexecuted; no claim of CI success. Static review caught and corrected a doubled leading namespace separator in the new PHP RuntimeException catch clause (commit 49c64e6). Test methods are authored, not executed. Follow-up review found and fixed a Gemini-null early return that blocked backend fallback when Firebase AI failed to initialise. Android now permits backend-only dispatch when HTTPS URL + Firebase owner authentication are present; the consent copy explains both providers. Added AiProviderPolicy and five unit tests for the fail-closed selection matrix (commits e94ba34, a62def1, c35b45f, 78ce5e1). These tests are authored but not run."
   }
 }
