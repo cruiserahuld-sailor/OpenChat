@@ -450,6 +450,14 @@ class SailorGmailOAuthTest extends TestCase
         $this->assertNull($connection->pending_page_token);
         Http::assertSent(fn ($request) => str_contains($request->url(), '/revoke')
             && $request['token'] === 'refresh-token');
+
+        Http::fake([
+            'oauth2.googleapis.com/revoke' => Http::response([], 200),
+        ]);
+        $retry = app(SailorGmailOAuthController::class)->disconnect($this->ownerRequest());
+        $this->assertSame(200, $retry->getStatusCode());
+        $this->assertSame('disconnected', DB::table('sailor_gmail_connections')->value('connection_status'));
+        $this->assertSame('', Crypt::decryptString(DB::table('sailor_gmail_connections')->value('refresh_token_encrypted')));
     }
 
     public function test_status_and_disconnect_are_scoped_to_authenticated_owner(): void
