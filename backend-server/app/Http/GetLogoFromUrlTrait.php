@@ -62,8 +62,19 @@ trait GetLogoFromUrlTrait
             }
 
             $body = $response->getBody();
-            $logoBytes = $body->read(self::MAX_LOGO_BYTES + 1);
-            if (strlen($logoBytes) > self::MAX_LOGO_BYTES || !str_starts_with($logoBytes, "\x89PNG\r\n\x1a\n")) {
+            $logoBytes = '';
+            while (!$body->eof() && strlen($logoBytes) <= self::MAX_LOGO_BYTES) {
+                $remaining = self::MAX_LOGO_BYTES + 1 - strlen($logoBytes);
+                $chunk = $body->read(min(8192, $remaining));
+                if ($chunk === '') {
+                    break;
+                }
+                $logoBytes .= $chunk;
+            }
+
+            if (!$body->eof()
+                || strlen($logoBytes) > self::MAX_LOGO_BYTES
+                || !str_starts_with($logoBytes, "\x89PNG\r\n\x1a\n")) {
                 return null;
             }
 
