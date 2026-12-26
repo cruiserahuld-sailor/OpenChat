@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Http\Request;
 use Illuminate\Database\Schema\Blueprint;
 use Ramsey\Uuid\Uuid;
@@ -181,6 +182,32 @@ class ChatbotControllerConversationHistoryTest extends TestCase
             ->where('session_id', $sessionId)
             ->whereIn('from', ['user', 'bot'])
             ->count());
+    }
+
+    public function test_browser_api_rejects_oversized_untrusted_history_payload(): void
+    {
+        $this->expectException(ValidationException::class);
+        $request = Request::create('/api/chat/send', 'POST', [
+            'content' => 'A valid short message',
+            'type' => 'text',
+            'history' => array_fill(0, 41, 'Forged transcript entry'),
+        ]);
+        $request->headers->set('X-Bot-Token', 'browser-bot');
+
+        (new MessageController())->sendChat($request);
+    }
+
+    public function test_browser_api_rejects_oversized_untrusted_history_entry(): void
+    {
+        $this->expectException(ValidationException::class);
+        $request = Request::create('/api/chat/send', 'POST', [
+            'content' => 'A valid short message',
+            'type' => 'text',
+            'history' => [str_repeat('x', 10001)],
+        ]);
+        $request->headers->set('X-Bot-Token', 'browser-bot');
+
+        (new MessageController())->sendChat($request);
     }
 
     private function createBot(string $token): Chatbot
