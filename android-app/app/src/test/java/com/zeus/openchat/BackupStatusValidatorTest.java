@@ -64,11 +64,31 @@ public final class BackupStatusValidatorTest {
                 event("7", null, "Applied", 100L))));
     }
 
-    @Test public void matchesOnlyTheSameNormalizedSourceUrl() {
-        assertTrue(BackupStatusValidator.sameOpportunitySource(" https://jobs.example/role/1 ", "https://jobs.example/role/1"));
+    @Test public void normalizesHostCaseDefaultPortFragmentsAndTrackingParameters() {
+        assertTrue(BackupStatusValidator.sameOpportunitySource(
+                " HTTPS://JOBS.EXAMPLE:443/roles/123?utm_source=newsletter&id=123#details ",
+                "https://jobs.example/roles/123?id=123"));
+    }
+
+    @Test public void preservesDistinctRequisitionPathsAndMeaningfulQueryParameters() {
+        assertFalse(BackupStatusValidator.sameOpportunitySource(
+                "https://jobs.example/roles/123?jobId=123",
+                "https://jobs.example/roles/124?jobId=124"));
+        assertFalse(BackupStatusValidator.sameOpportunitySource(
+                "https://jobs.example/roles/123?jobId=123",
+                "https://jobs.example/roles/123?jobId=124"));
+        assertFalse(BackupStatusValidator.sameOpportunitySource(
+                "https://jobs.example/Roles/123",
+                "https://jobs.example/roles/123"));
+    }
+
+    @Test public void treatsMissingSourcesAsEqualButDoesNotGuessMalformedSources() {
         assertTrue(BackupStatusValidator.sameOpportunitySource(null, ""));
-        assertFalse(BackupStatusValidator.sameOpportunitySource("https://jobs.example/role/1", "https://jobs.example/role/2"));
         assertFalse(BackupStatusValidator.sameOpportunitySource("", "https://jobs.example/role/1"));
+        assertTrue(BackupStatusValidator.sameOpportunitySource(
+                "not a valid url", "not a valid url"));
+        assertFalse(BackupStatusValidator.sameOpportunitySource(
+                "not a valid url", "not a valid url?utm_source=x"));
     }
 
     private static BackupStatusValidator.StatusEvent event(
