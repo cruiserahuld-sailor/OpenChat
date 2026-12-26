@@ -1196,16 +1196,31 @@ public final class MainActivity extends Activity {
         public void onUpgrade(SQLiteDatabase d,int o,int n){if(o<3){createHistoryTable(d);d.execSQL("INSERT INTO opportunity_status_history(opportunity_id,from_status,to_status,changed_at,note) SELECT id,NULL,status,created_at,'Baseline captured during upgrade; earlier stage-change dates were not available.' FROM opportunities");}if(o<4){d.execSQL("ALTER TABLE opportunities ADD COLUMN follow_up_at INTEGER");}}
         private void createHistoryTable(SQLiteDatabase d){d.execSQL("CREATE TABLE IF NOT EXISTS opportunity_status_history(id INTEGER PRIMARY KEY AUTOINCREMENT,opportunity_id INTEGER NOT NULL,from_status TEXT,to_status TEXT NOT NULL,changed_at INTEGER NOT NULL,note TEXT,FOREIGN KEY(opportunity_id) REFERENCES opportunities(id) ON DELETE CASCADE)");d.execSQL("CREATE INDEX IF NOT EXISTS idx_opportunity_status_history_record_time ON opportunity_status_history(opportunity_id,changed_at,id)");}
         boolean hasDuplicate(String co,String ro,String lo,String so){
-            Cursor existing=getReadableDatabase().rawQuery(
-                    "SELECT 1 FROM opportunities WHERE lower(trim(company))=lower(trim(?)) AND lower(trim(role))=lower(trim(?)) AND lower(trim(COALESCE(location,'')))=lower(trim(?)) AND lower(trim(COALESCE(source_url,'')))=lower(trim(?)) LIMIT 1",
-                    new String[]{co,ro,lo,so});
-            boolean found=existing.moveToFirst();existing.close();return found;
+            return hasDuplicateInternal(-1L,false,co,ro,lo,so);
         }
         boolean hasDuplicateExcept(long id,String co,String ro,String lo,String so){
-            Cursor existing=getReadableDatabase().rawQuery(
-                    "SELECT 1 FROM opportunities WHERE id<>? AND lower(trim(company))=lower(trim(?)) AND lower(trim(role))=lower(trim(?)) AND lower(trim(COALESCE(location,'')))=lower(trim(?)) AND lower(trim(COALESCE(source_url,'')))=lower(trim(?)) LIMIT 1",
-                    new String[]{String.valueOf(id),co,ro,lo,so});
-            boolean found=existing.moveToFirst();existing.close();return found;
+            return hasDuplicateInternal(id,true,co,ro,lo,so);
+        }
+        private boolean hasDuplicateInternal(long excludedId,boolean excludeId,String co,String ro,String lo,String so){
+            String query="SELECT source_url FROM opportunities WHERE "
+                    +"lower(trim(company))=lower(trim(?)) AND lower(trim(role))=lower(trim(?)) "
+                    +"AND lower(trim(COALESCE(location,'')))=lower(trim(?))"
+                    +(excludeId?" AND id<>?":"");
+            String[] args=excludeId
+                    ?new String[]{co,ro,lo,String.valueOf(excludedId)}
+                    :new String[]{co,ro,lo};
+            Cursor existing=getReadableDatabase().rawQuery(query,args);
+            boolean found=false;
+            try{
+                while(existing.moveToNext()){
+                    String existingSource=existing.isNull(0)?"":existing.getString(0);
+                    if(BackupStatusValidator.sameOpportunitySource(so,existingSource)){
+                        found=true;
+                        break;
+                    }
+                }
+            }finally{existing.close();}
+            return found;
         }
         boolean updateOpportunity(long id,String co,String ro,String de,String li,String lo,String so,String ap,String no,long followUpAt){
             ContentValues values=new ContentValues();
