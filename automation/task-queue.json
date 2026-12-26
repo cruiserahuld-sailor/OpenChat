@@ -102,14 +102,14 @@
         "Document plaintext SQLite and App Check limitations",
         "Run original web workflow regression tests"
       ],
-      "next_action": "Run backend feature tests and exact-head CI for Gmail callback lease and scanner/Firebase/mail authorization changes; then add browser cookie/session isolation regression tests and review URL-fetch boundaries.",
+      "next_action": "Run backend feature tests and exact-head CI for Gmail callback lease, browser cookie/session lifecycle and scanner/Firebase/mail authorization changes; then review URL-fetch boundaries in remaining discovery and connector paths.",
       "evidence": {
         "review_commit": "606362576e5bf94360109a2d9ac45e00f63df6ae",
         "mobile_auth_routes_commit": "79bfa83d12a35775e7d4728f92946116e8ad99e4",
         "unauthenticated_route_tests_commit": "0f11c14ad85032f712fb33894d7b225fa60aa02a",
         "backend_tests_run_id": 51780730718,
         "backend_tests_result": "success: 27 tests, 97 assertions",
-        "remaining": "Review complete for route grouping, Firebase owner verification, execution-token middleware, Gmail owner binding and mail evidence/proposal data scope. The current single-owner model is explicit; do not enable additional Firebase UIDs without owner_uid partitioning and per-owner constraints. Newly added route authorization tests await backend CI. Gmail OAuth callback reconnect now shares the atomic sync/disconnect lease; regression test authored. Source review only, no Laravel test execution. Continue browser cookie/session transport and exact-head backend CI.",
+        "remaining": "Review complete for route grouping, Firebase owner verification, execution-token middleware, Gmail owner binding and mail evidence/proposal data scope. The current single-owner model is explicit; do not enable additional Firebase UIDs without owner_uid partitioning and per-owner constraints. Newly added route authorization tests await backend CI. Gmail OAuth callback reconnect now shares the atomic sync/disconnect lease; regression test authored. Source review only, no Laravel test execution. Continue browser cookie/session transport and exact-head backend CI. Added browser chat-view cookie lifecycle tests for valid-cookie reuse and malformed-cookie regeneration (commit 95796bd). These tests are authored but not executed; live browser/iframe transport remains unverified.",
         "android_backup_history_validation": {
           "helper_commit": "0bdac9517a3b9b95be78f918c307011086b3ab9c",
           "tests_commit": "0abeba9215bdfd0a75d19c2319504f8e3242b0c0",
@@ -310,6 +310,14 @@
             "OAuth start prunes expired one-use state rows to bound stale state accumulation."
           ],
           "verification": "Source-reviewed on PR head; regression test authored but not executed. Exact-head CI required."
+        },
+        "browser_cookie_lifecycle": {
+          "test_commit": "95796bde0133daba2b67c9c570251a9c2e6fb871",
+          "coverage": [
+            "A valid 64-character lowercase hexadecimal chatbot cookie is reused for the same chatbot.",
+            "A malformed cookie is replaced with a fresh opaque 256-bit session ID and queued for one-year persistence."
+          ],
+          "verification": "Regression tests authored and source-reviewed. No Laravel/PHPUnit execution or live browser/iframe cookie test yet."
         }
       }
     },
