@@ -63,7 +63,7 @@ public final class ChatActivity extends Activity {
         top.addView(text("SAILOR ONE  /  AI ASSISTANT",18,FG,true),new LinearLayout.LayoutParams(0,-2,1));
         Button info=button("INFO",()->new AlertDialog.Builder(this)
                 .setTitle("Private AI assistant")
-                .setMessage("This assistant sends the text you submit to Google Gemini through Firebase AI Logic. On the unpaid tier, Google may use prompts and responses to improve its products, and human reviewers may process them. Do not enter personal, sensitive, confidential or identity information. No passport, CDC, Aadhaar, PAN, bank, OTP or document details.\\n\\nIf App Check blocks this debug build, copy its debug token here and register it only in your own Firebase Console.")
+                .setMessage("This assistant can use Google Gemini through Firebase AI Logic or, when configured, your authenticated Sailor One backend and its explicitly enabled AI provider. Prompts are sent to the provider used for that request; data-handling terms vary by provider. On Google's unpaid Gemini tier, Google may use prompts and responses to improve its products and human reviewers may process them. Do not enter personal, sensitive, confidential or identity information. No passport, CDC, Aadhaar, PAN, bank, OTP or document details.\\n\\nIf App Check blocks this debug build, copy its debug token here and register it only in your own Firebase Console.")
                 .setNeutralButton("COPY DEBUG TOKEN",(dialog,which)->copyDebugToken())
                 .setPositiveButton("OK",null).show());
         top.addView(info,new LinearLayout.LayoutParams(dp(78),dp(44)));root.addView(top);
@@ -193,7 +193,11 @@ public final class ChatActivity extends Activity {
             Toast.makeText(this,"Chat history is unavailable. Sending is paused to protect the existing encrypted archive.",Toast.LENGTH_LONG).show();
             return;
         }
-        if(model==null){Toast.makeText(this,"Firebase AI is not connected yet.",Toast.LENGTH_LONG).show();return;}
+        if(model==null && (apiClient==null || !apiClient.isConfigured()
+                || FirebaseAuth.getInstance().getCurrentUser()==null)){
+            Toast.makeText(this,"No AI provider is available. Configure Gemini or sign in and configure the secure backend. Your message remains on this phone.",Toast.LENGTH_LONG).show();
+            return;
+        }
         if(containsSensitiveInfo(message)){
             new AlertDialog.Builder(this).setTitle("Sensitive information blocked")
                 .setMessage("This message appears to contain personal or identity information. It has NOT been sent. Remove names, numbers, contact details and document information, then try again.")
@@ -201,8 +205,8 @@ public final class ChatActivity extends Activity {
             return;
         }
         if(!privacyAcknowledged){
-            new AlertDialog.Builder(this).setTitle("Before using Gemini")
-                .setMessage("The unpaid Gemini service may use submitted prompts and responses to improve Google's products, and human reviewers may process them. Do not enter personal, sensitive, confidential or identity information. Continue only with generic job-search questions.")
+            new AlertDialog.Builder(this).setTitle("Before using an AI provider")
+                .setMessage("Your message will be sent to the AI provider configured for this request: Google Gemini through Firebase, or your authenticated Sailor One backend and its explicitly enabled provider. Provider data-handling terms may differ. Do not enter personal, sensitive, confidential or identity information. Continue only with generic job-search questions.")
                 .setNegativeButton("CANCEL",null)
                 .setPositiveButton("I UNDERSTAND",(dialog,which)->{privacyAcknowledged=true;sendMessage();})
                 .show();
@@ -211,6 +215,10 @@ public final class ChatActivity extends Activity {
         composer.setText("");
         final LinearLayout pendingBubble = bubble("YOU",message,true);
         send.setEnabled(false);send.setText("…");
+        if(model==null){
+            tryBackendFallback(message,pendingBubble,"Gemini is not initialised; using the configured backend provider.");
+            return;
+        }
         try {
             Content prompt=new Content.Builder().addText(systemPrompt()+"\n\nRespond to this message: "+message).build();
             ListenableFuture<GenerateContentResponse> future=model.generateContent(prompt);
