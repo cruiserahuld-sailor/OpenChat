@@ -18,6 +18,7 @@ use App\Models\CodebaseDataSource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Cookie;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Ramsey\Uuid\Uuid;
@@ -148,6 +149,10 @@ class ChatbotController extends Controller
         if (!is_string($sessionId) || !preg_match('/^[a-f0-9]{64}$/', $sessionId)) {
             $sessionId = Cookie::get('chatbot_' . $bot->getId()->toString());
         }
+        // Treat cookies as untrusted input too; only accept the opaque 256-bit format.
+        if (!is_string($sessionId) || !preg_match('/^[a-f0-9]{64}$/', $sessionId)) {
+            $sessionId = null;
+        }
 
         // If a client has no local context (for example after an MCP bridge restart),
         // restore only this chatbot's messages from this exact visitor session.
@@ -199,21 +204,23 @@ class ChatbotController extends Controller
 
 
         if (!is_null($sessionId)) {
-            $history = new ChatHistory();
-            $history->setId(Uuid::uuid7());
-            $history->setChatbotId($bot->getId());
-            $history->setFromUser();
-            $history->setMessage($question);
-            $history->setSessionId($sessionId);
-            $history->save();
+            DB::transaction(function () use ($bot, $sessionId, $question, $botResponse) {
+                $userTurn = new ChatHistory();
+                $userTurn->setId(Uuid::uuid7());
+                $userTurn->setChatbotId($bot->getId());
+                $userTurn->setFromUser();
+                $userTurn->setMessage($question);
+                $userTurn->setSessionId($sessionId);
+                $userTurn->save();
 
-            $history = new ChatHistory();
-            $history->setId(Uuid::uuid7());
-            $history->setChatbotId($bot->getId());
-            $history->setFromBot();
-            $history->setMessage($botResponse->getBotReply());
-            $history->setSessionId($sessionId);
-            $history->save();
+                $botTurn = new ChatHistory();
+                $botTurn->setId(Uuid::uuid7());
+                $botTurn->setChatbotId($bot->getId());
+                $botTurn->setFromBot();
+                $botTurn->setMessage($botResponse->getBotReply());
+                $botTurn->setSessionId($sessionId);
+                $botTurn->save();
+            });
         }
 
 
