@@ -102,7 +102,7 @@
         "Document plaintext SQLite and App Check limitations",
         "Run original web workflow regression tests"
       ],
-      "next_action": "Obtain Android CI on the current feature-branch head for the extracted backup-history validator and its JUnit regression tests; then continue static/controller review of legacy public OpenChat chat routes and original web regressions. Keep live Firebase, physical-device and dynamic browser checks explicitly open.",
+      "next_action": "Obtain backend and Android CI for the current feature-branch head, including the forged-browser-transcript regression test and backup-history JUnit suite. Then continue static/controller review and original OpenChat web regressions; keep live Firebase, physical-device and dynamic browser checks explicitly open.",
       "evidence": {
         "review_commit": "606362576e5bf94360109a2d9ac45e00f63df6ae",
         "mobile_auth_routes_commit": "79bfa83d12a35775e7d4728f92946116e8ad99e4",
@@ -118,6 +118,18 @@
           "local_smoke_result": "9 javac smoke scenarios passed against the extracted pure Java validator; this is not a Gradle/JUnit run or full Android build.",
           "current_head": "8323d33e637f52d1460ca91c67d75981be89a7d1",
           "ci_status": "No push or pull_request workflow run and no commit check-runs are recorded for this exact head."
+        },
+        "legacy_chat_transcript_trust_boundary": {
+          "finding": "The original public web-widget controller previously preferred non-empty client-supplied history over server history, contrary to the intended trust boundary.",
+          "fix_commit": "aed758ab846193409ac06226d8b69ae5856ca08b",
+          "regression_test_commit": "fd486d3e7d85d0b41ff1893624de1d21eb6ac219",
+          "regression_test": "backend-server/tests/Feature/ChatbotControllerConversationHistoryTest.php::test_public_widget_ignores_forged_client_history_and_restores_server_history",
+          "result": "Controller now ignores client transcript and restores only the exact bot + validated visitor-session history from the database. Test added; backend CI not yet run on current head."
+        },
+        "route_boundary_review": {
+          "reviewed_commit": "8323d33e637f52d1460ca91c67d75981be89a7d1",
+          "result": "Static review found dashboard management grouped behind fail-closed dashboard.basic credentials; server execution APIs behind a 32+ character bearer-token middleware; mobile workspace APIs behind Firebase JWT verification and configured owner UID; public token-addressed chat endpoints remain rate-limited by the Laravel API limit (60/minute/IP).",
+          "caveat": "Static review only; no live deployment or dynamic abuse test."
         }
       }
     },
@@ -244,6 +256,6 @@
       "job_application_submit"
     ],
     "evidence_retention_days": 30,
-    "note": "Current PR head 8323d33e637f52d1460ca91c67d75981be89a7d1: backup status-chain validation is extracted into a pure Java helper with eight JUnit regression cases; nine local javac smoke scenarios passed. Exact-head GitHub Actions runs/check-runs are absent, so Android build and JUnit remain unverified. Physical-device validation remains owner-blocked. Gmail and official job scanner are not live until private OAuth/backend runtime setup and consent. No merge, deployment, or paid service activation."
+    "note": "Current branch includes backup status-history chronology validation with eight JUnit cases and a public-widget trust-boundary fix with a forged-transcript regression test. Nine local javac smoke scenarios passed for the pure Java backup validator. Exact-head backend/Android GitHub Actions runs and commit check-runs remain absent, so PHP feature tests, Gradle/JUnit and Android build are unverified. Static route review: dashboard protected by fail-closed Basic auth, execution APIs by server bearer token, mobile APIs by Firebase owner UID, public chat remains rate-limited. Physical-device validation remains owner-blocked; Gmail and official job scanning remain offline pending approved runtime/owner setup. No merge, deployment or paid service activation."
   }
 }
