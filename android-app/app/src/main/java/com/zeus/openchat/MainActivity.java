@@ -1074,6 +1074,34 @@ public final class MainActivity extends Activity {
         return false;
     }
 
+    // Local backup exports history newest-first; walk it backwards to validate the
+    // original transition chain without depending on timestamps being unique.
+    private static boolean hasValidStatusChain(JSONObject item,JSONArray historyItems,String[] allowed){
+        String backupId=item.optString("id","");
+        String expectedCurrent=item.optString("status","Interested");
+        String previousTo=null;
+        int matched=0;
+        for(int i=historyItems.length()-1;i>=0;i--){
+            JSONObject event=historyItems.optJSONObject(i);
+            if(event==null||!backupId.equals(event.optString("opportunity_id","")))continue;
+            String to=event.optString("to_status","");
+            if(!isAllowedStatus(to,allowed))return false;
+            if(matched==0){
+                if(!event.isNull("from_status"))return false;
+            }else{
+                if(event.isNull("from_status")||!previousTo.equals(event.optString("from_status","")))return false;
+            }
+            previousTo=to;
+            matched++;
+        }
+        return matched>0&&expectedCurrent.equals(previousTo);
+    }
+
+    private static boolean isAllowedStatus(String value,String[] allowed){
+        for(String status:allowed){if(status.equals(value))return true;}
+        return false;
+    }
+
     private void importBackup(){
         Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
@@ -1151,6 +1179,11 @@ public final class MainActivity extends Activity {
                     String backupId=item.optString("id","").trim();
                     if(historyItems!=null&&(backupId.isEmpty()||!backupIds.add(backupId)))
                         throw new IllegalArgumentException("Backup contains a missing or duplicate application ID");
+                    String itemStatus=item.optString("status","Interested");
+                    if(!isAllowedStatus(itemStatus,allowedHistoryStatuses))
+                        throw new IllegalArgumentException("Backup contains an invalid application stage");
+                    if(historyItems!=null&&!hasValidStatusChain(item,historyItems,allowedHistoryStatuses))
+                        throw new IllegalArgumentException("Backup status history is incomplete or inconsistent with the current stage");
                 }
                 if(historyItems!=null){
                     for(int i=0;i<historyItems.length();i++){
