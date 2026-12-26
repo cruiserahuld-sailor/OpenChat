@@ -429,6 +429,29 @@ class SailorGmailOAuthTest extends TestCase
         $this->assertSame(0, DB::table('sailor_mail_evidence')->count());
     }
 
+    public function test_disconnect_retries_google_revocation_without_reenabling_local_sync(): void
+    {
+        $this->connectedMailbox();
+        $encryptedToken = DB::table('sailor_gmail_connections')->value('refresh_token_encrypted');
+
+        Http::fake([
+            'oauth2.googleapis.com/revoke' => Http::response(['error' => 'temporarily_unavailable'], 503),
+        ]);
+
+        $response = app(SailorGmailOAuthController::class)->disconnect($this->ownerRequest());
+
+        $this->assertSame(202, $response->getStatusCode());
+        $body = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertTrue($body['disconnected']);
+        $this->assertFalse($body['google_revocation_confirmed']);
+        $connection = DB::table('sailor_gmail_connections')->first();
+        $this->assertSame('revocation_pending', $connection->connection_status);
+        $this->assertSame($encryptedToken, $connection->refresh_token_encrypted);
+        $this->assertNull($connection->pending_page_token);
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/revoke')
+            && $request['token'] === 'refresh-token');
+    }
+
     public function test_status_and_disconnect_are_scoped_to_authenticated_owner(): void
     {
         DB::table('sailor_gmail_connections')->insert([
@@ -461,11 +484,19 @@ class SailorGmailOAuthTest extends TestCase
             'sync_lock_token' => null,
             'sync_lock_expires_at' => null,
         ]);
-        $controller->disconnect($this->ownerRequest());
+        Http::fake([
+            'oauth2.googleapis.com/revoke' => Http::response([], 200),
+        ]);
+        $disconnectResponse = $controller->disconnect($this->ownerRequest());
+        $this->assertSame(200, $disconnectResponse->getStatusCode());
+        $disconnectBody = json_decode($disconnectResponse->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertTrue($disconnectBody['google_revocation_confirmed']);
         $disconnected = DB::table('sailor_gmail_connections')->where('owner_uid', self::OWNER)->first();
         $this->assertNotNull($disconnected);
         $this->assertSame('disconnected', $disconnected->connection_status);
         $this->assertSame('', Crypt::decryptString($disconnected->refresh_token_encrypted));
         $this->assertNull($disconnected->pending_page_token);
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/revoke')
+            && $request['token'] === 'secret-refresh-token');
     }
 }
