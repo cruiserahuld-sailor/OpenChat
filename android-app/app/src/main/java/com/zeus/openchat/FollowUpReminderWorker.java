@@ -14,7 +14,6 @@ import android.database.sqlite.SQLiteDatabase;
 import android.os.Build;
 
 import androidx.annotation.NonNull;
-import androidx.core.app.NotificationManagerCompat;
 import androidx.work.Worker;
 import androidx.work.WorkerParameters;
 
@@ -23,7 +22,7 @@ import java.util.Date;
 import java.util.Locale;
 
 /**
- * Local-only follow-up reminders. Reads the existing encrypted-device-bound
+ * Local-only follow-up reminders. Reads the existing on-device SQLite
  * application database; never contacts the network or uploads opportunity data.
  */
 public final class FollowUpReminderWorker extends Worker {
