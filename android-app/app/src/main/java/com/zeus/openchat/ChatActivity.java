@@ -46,6 +46,8 @@ public final class ChatActivity extends Activity {
     private Button send;
     private GenerativeModelFutures model;
     private boolean privacyAcknowledged = false;
+    private volatile boolean chatMemoryAvailable = true;
+    private boolean chatMemoryWarningShown = false;
 
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     private GradientDrawable shape(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
@@ -78,7 +80,8 @@ public final class ChatActivity extends Activity {
             try {
                 GenerativeModel ai=FirebaseAI.getInstance(GenerativeBackend.googleAI()).generativeModel("gemini-3.8-flash");
                 model=GenerativeModelFutures.from(ai);
-                if(transcript.isEmpty()) bubble("SAILOR ONE","Hi! I'm ready to help with Hotel Department and onboard retail applications. Tell me about a vacancy, recruiter message, assessment or follow-up. I won't claim an application was submitted unless you confirm it.",false);
+                send.setEnabled(chatMemoryAvailable);
+                if(transcript.isEmpty() && chatMemoryAvailable) bubble("SAILOR ONE","Hi! I'm ready to help with Hotel Department and onboard retail applications. Tell me about a vacancy, recruiter message, assessment or follow-up. I won't claim an application was submitted unless you confirm it.",false);
             } catch(Exception e) {
                 bubble("CONNECTION ISSUE","Firebase AI could not initialise. Check that AI Logic is enabled for the Gemini Developer API on the Spark plan and that Firebase is configured.",false);
                 send.setEnabled(false);
@@ -182,6 +185,10 @@ public final class ChatActivity extends Activity {
 
     private void sendMessage(){
         String message=composer.getText().toString().trim();if(message.isEmpty())return;
+        if(!chatMemoryAvailable){
+            Toast.makeText(this,"Chat history is unavailable. Sending is paused to protect the existing encrypted archive.",Toast.LENGTH_LONG).show();
+            return;
+        }
         if(model==null){Toast.makeText(this,"Firebase AI is not connected yet.",Toast.LENGTH_LONG).show();return;}
         if(containsSensitiveInfo(message)){
             new AlertDialog.Builder(this).setTitle("Sensitive information blocked")
@@ -232,25 +239,46 @@ public final class ChatActivity extends Activity {
     }
 
     private void restoreTranscript() {
-        JSONArray saved = ChatMemoryStore.load(this);
-        for (int i = 0; i < saved.length(); i++) {
-            String item = saved.optString(i, "");
-            if (item.isEmpty()) continue;
-            transcript.add(item);
-            int separator = item.indexOf(": ");
-            String who = separator > 0 ? item.substring(0, separator) : "SAILOR ONE";
-            String body = separator > 0 ? item.substring(separator + 2) : item;
-            bubble(who.equals("User") ? "YOU" : who.toUpperCase(java.util.Locale.ROOT), body, who.equals("User"));
+        try {
+            JSONArray saved = ChatMemoryStore.load(this);
+            for (int i = 0; i < saved.length(); i++) {
+                String item = saved.optString(i, "");
+                if (item.isEmpty()) continue;
+                transcript.add(item);
+                int separator = item.indexOf(": ");
+                String who = separator > 0 ? item.substring(0, separator) : "SAILOR ONE";
+                String body = separator > 0 ? item.substring(separator + 2) : item;
+                bubble(who.equals("User") ? "YOU" : who.toUpperCase(java.util.Locale.ROOT), body, who.equals("User"));
+            }
+        } catch (Exception error) {
+            chatMemoryAvailable = false;
+            bubble("CHAT HISTORY UNAVAILABLE",
+                    "Sailor One could not decrypt or read the existing encrypted chat archive. The archive has NOT been cleared or replaced. Sending is paused to protect any recoverable history. Do not clear app storage or uninstall the app; resolve the device's Android Keystore issue before retrying.",
+                    false);
         }
     }
 
     private void addTranscript(String item) {
         transcript.add(item);
         while (transcript.size() > 60) transcript.remove(0);
+        if (!chatMemoryAvailable) return;
         JSONArray saved = new JSONArray();
         for (String message : transcript) saved.put(message);
-        try { ChatMemoryStore.save(this, saved); }
-        catch (Exception ignored) { /* Chat remains usable if encrypted storage is unavailable. */ }
+        try {
+            ChatMemoryStore.save(this, saved);
+        } catch (Exception error) {
+            chatMemoryAvailable = false;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                send.setEnabled(false);
+                if (!chatMemoryWarningShown) {
+                    chatMemoryWarningShown = true;
+                    bubble("CHAT NOT SAVED",
+                            "The encrypted chat archive could not be committed. Further sending is paused so new messages do not overwrite or diverge from the saved history.",
+                            false);
+                }
+            });
+        }
     }
 
     @Override protected void onDestroy(){super.onDestroy();worker.shutdownNow();}
