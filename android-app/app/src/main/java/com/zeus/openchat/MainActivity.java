@@ -406,10 +406,12 @@ public final class MainActivity extends Activity {
                 ? "Backend discovery scan: no run history received yet."
                 : "Backend discovery scan: " + scanStatus + " · " + prefs.getInt("job_scan_sources_checked", 0)
                     + " official sources · " + prefs.getInt("job_scan_new_jobs", 0) + " new jobs · " + scanFinished;
+        String scanError = prefs.getString("job_scan_error", "");
         return "Last saved-feed sync: " + format.format(new java.util.Date(last))
                 + " · " + prefs.getInt("job_feed_count", 0)
                 + " backend leads available. " + attemptLine + " " + statusLine + " " + scanLine
                 + (scanSummary.isEmpty() ? "" : "\n" + scanSummary)
+                + (scanError.isEmpty() ? "" : "\nSource diagnostics: " + scanError)
                 + "\nThe phone sync reads backend leads; the backend scanner is a separate scheduled process.";
     }
 
