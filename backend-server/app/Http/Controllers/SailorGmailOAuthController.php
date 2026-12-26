@@ -28,6 +28,9 @@ class SailorGmailOAuthController extends Controller
             return $this->error('Gmail OAuth is not configured for a secure HTTPS callback.', 503);
         }
 
+        // Bound storage growth from one-use OAuth states without touching live attempts.
+        DB::table('sailor_gmail_oauth_states')->where('expires_at', '<=', now())->delete();
+
         $state = Str::random(64);
         DB::table('sailor_gmail_oauth_states')->insert([
             'id' => (string) Str::uuid(),
@@ -107,6 +110,9 @@ class SailorGmailOAuthController extends Controller
             return $this->error('Gmail OAuth server configuration is incomplete.', 503);
         }
 
+        $callbackLockToken = null;
+        $callbackConnectionId = null;
+
         try {
             $tokenResponse = Http::asForm()->acceptJson()->timeout(10)->post(self::TOKEN_URL, [
                 'code' => $code,
@@ -169,19 +175,66 @@ class SailorGmailOAuthController extends Controller
                 }
             }
 
-            DB::table('sailor_gmail_connections')->updateOrInsert(
-                ['owner_uid' => $stateRow->owner_uid],
-                [
-                    'id' => (string) ($existingConnection->id ?? Str::uuid()),
+            $callbackLockToken = (string) Str::uuid();
+            if ($existingConnection) {
+                // Reuse the same atomic lease as sync/disconnect. A read-then-check
+                // permits a disconnect to begin between the check and token replacement.
+                $lockAcquired = DB::table('sailor_gmail_connections')
+                    ->where('id', $existingConnection->id)
+                    ->where(function ($query) {
+                        $query->whereNull('sync_lock_expires_at')
+                            ->orWhere('sync_lock_expires_at', '<=', now());
+                    })
+                    ->update([
+                        'sync_lock_token' => $callbackLockToken,
+                        'sync_lock_expires_at' => now()->addMinutes(15),
+                        'updated_at' => now(),
+                    ]);
+
+                if ($lockAcquired !== 1) {
+                    return $this->error('A Gmail sync or disconnect is in progress. Finish it before reconnecting.', 409);
+                }
+
+                $callbackConnectionId = $existingConnection->id;
+                $updated = DB::table('sailor_gmail_connections')
+                    ->where('id', $callbackConnectionId)
+                    ->where('sync_lock_token', $callbackLockToken)
+                    ->update([
+                        'mailbox_email' => $email,
+                        'refresh_token_encrypted' => Crypt::encryptString($refreshToken),
+                        'granted_scope' => self::SCOPE,
+                        'connection_status' => 'connected',
+                        'connected_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+
+                if ($updated !== 1) {
+                    return $this->error('Gmail connection changed during authorization. Start a new connection attempt.', 409);
+                }
+            } else {
+                // The unique owner_uid constraint makes simultaneous first-time callbacks
+                // fail closed: only one may create the mailbox row.
+                $callbackConnectionId = (string) Str::uuid();
+                $inserted = DB::table('sailor_gmail_connections')->insertOrIgnore([
+                    'id' => $callbackConnectionId,
+                    'owner_uid' => $stateRow->owner_uid,
                     'mailbox_email' => $email,
                     'refresh_token_encrypted' => Crypt::encryptString($refreshToken),
                     'granted_scope' => self::SCOPE,
                     'connection_status' => 'connected',
                     'connected_at' => now(),
-                    'created_at' => $existingConnection->created_at ?? now(),
+                    'sync_lock_token' => $callbackLockToken,
+                    'sync_lock_expires_at' => now()->addMinutes(15),
+                    'created_at' => now(),
                     'updated_at' => now(),
-                ]
-            );
+                ]);
+
+                if ($inserted !== 1) {
+                    $callbackConnectionId = null;
+                    $callbackLockToken = null;
+                    return $this->error('A Gmail connection was created by another authorization attempt. Check status before retrying.', 409);
+                }
+            }
 
             return response()->json([
                 'connected' => true,
@@ -193,6 +246,17 @@ class SailorGmailOAuthController extends Controller
         } catch (Throwable $error) {
             report($error);
             return $this->error('Gmail connection could not be completed. Start a new attempt.', 502);
+        } finally {
+            if ($callbackLockToken !== null && $callbackConnectionId !== null) {
+                DB::table('sailor_gmail_connections')
+                    ->where('id', $callbackConnectionId)
+                    ->where('sync_lock_token', $callbackLockToken)
+                    ->update([
+                        'sync_lock_token' => null,
+                        'sync_lock_expires_at' => null,
+                        'updated_at' => now(),
+                    ]);
+            }
         }
     }
 
