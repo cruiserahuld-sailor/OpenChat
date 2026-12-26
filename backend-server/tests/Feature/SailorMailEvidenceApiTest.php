@@ -199,6 +199,19 @@ class SailorMailEvidenceApiTest extends TestCase
         $this->assertDatabaseCount('sailor_mail_proposals', 0);
     }
 
+    public function test_mail_evidence_rejects_non_primary_mailbox_keys(): void
+    {
+        $this->getJson('/api/sailor/v1/mail/evidence?mailbox_key=secondary')
+            ->assertUnprocessable();
+
+        $this->postJson('/api/sailor/v1/mail/evidence', [
+            'mailbox_key' => 'secondary',
+            'external_message_id' => 'secondary-mailbox-message',
+        ])->assertUnprocessable();
+
+        $this->assertDatabaseCount('sailor_mail_evidence', 0);
+    }
+
     public function test_mail_endpoints_reject_unsupported_provider_and_invalid_proposal(): void
     {
         $this->postJson('/api/sailor/v1/mail/evidence', [
