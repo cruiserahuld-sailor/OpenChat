@@ -153,6 +153,13 @@ class SailorGmailOAuthController extends Controller
                     );
                 }
 
+                if (($existingConnection->connection_status ?? '') === 'revocation_pending') {
+                    return $this->error(
+                        'Google grant revocation is still pending. Retry disconnect before reconnecting this mailbox.',
+                        409
+                    );
+                }
+
                 if (
                     !empty($existingConnection->sync_lock_token)
                     && !empty($existingConnection->sync_lock_expires_at)
