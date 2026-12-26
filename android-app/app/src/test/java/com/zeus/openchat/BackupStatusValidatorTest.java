@@ -30,6 +30,13 @@ public final class BackupStatusValidatorTest {
                 event("7", null, "Applied", 200L))));
     }
 
+    @Test public void rejectsMissingFromStatusFieldButAcceptsExplicitNullBaseline() {
+        assertFalse(BackupStatusValidator.hasValidStatusChain("7", "Applied", Arrays.asList(
+                new BackupStatusValidator.StatusEvent("7", null, "Applied", 100L, false))));
+        assertTrue(BackupStatusValidator.hasValidStatusChain("7", "Applied", Arrays.asList(
+                new BackupStatusValidator.StatusEvent("7", null, "Applied", 100L, true))));
+    }
+
     @Test public void rejectsMissingBaseline() {
         assertFalse(BackupStatusValidator.hasValidStatusChain("7", "Applied", Collections.singletonList(
                 event("7", "Interested", "Applied", 200L))));
