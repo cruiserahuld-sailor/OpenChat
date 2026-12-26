@@ -572,12 +572,23 @@ class SailorGmailOAuthController extends Controller
             return response()->json(['disconnected' => true], 200, ['Cache-Control' => 'no-store']);
         }
 
-        if (
-            !empty($connection->sync_lock_token)
-            && !empty($connection->sync_lock_expires_at)
-            && now()->lt($connection->sync_lock_expires_at)
-        ) {
-            return $this->error('A Gmail sync is in progress. Wait for it to finish before disconnecting.', 409);
+        // Acquire the same atomic lease used by sync. A read-then-check would
+        // allow a new sync to start between the check and Google's revoke request.
+        $disconnectLockToken = (string) Str::uuid();
+        $lockAcquired = DB::table('sailor_gmail_connections')
+            ->where('id', $connection->id)
+            ->where(function ($query) {
+                $query->whereNull('sync_lock_expires_at')
+                    ->orWhere('sync_lock_expires_at', '<=', now());
+            })
+            ->update([
+                'sync_lock_token' => $disconnectLockToken,
+                'sync_lock_expires_at' => now()->addMinutes(15),
+                'updated_at' => now(),
+            ]);
+
+        if ($lockAcquired !== 1) {
+            return $this->error('A Gmail sync or disconnect is already in progress. Wait before retrying.', 409);
         }
 
         // Disable local synchronization immediately, but attempt Google's OAuth
@@ -585,14 +596,16 @@ class SailorGmailOAuthController extends Controller
         // If Google is unreachable, retain the encrypted token in a non-syncable
         // state so the owner can retry revocation instead of silently leaking a grant.
         $refreshToken = '';
+        $tokenReadable = true;
         try {
             $refreshToken = Crypt::decryptString((string) $connection->refresh_token_encrypted);
         } catch (Throwable $error) {
             report($error);
+            $tokenReadable = false;
         }
 
-        $revoked = $refreshToken === '';
-        if ($refreshToken !== '') {
+        $revoked = $tokenReadable && $refreshToken === '';
+        if ($tokenReadable && $refreshToken !== '') {
             try {
                 $revokeResponse = Http::asForm()->acceptJson()->timeout(10)->post(
                     'https://oauth2.googleapis.com/revoke',
@@ -605,14 +618,21 @@ class SailorGmailOAuthController extends Controller
             }
         }
 
-        DB::table('sailor_gmail_connections')->where('id', $connection->id)->update([
-            'refresh_token_encrypted' => $revoked ? Crypt::encryptString('') : $connection->refresh_token_encrypted,
-            'connection_status' => $revoked ? 'disconnected' : 'revocation_pending',
-            'pending_page_token' => null,
-            'sync_lock_token' => null,
-            'sync_lock_expires_at' => null,
-            'updated_at' => now(),
-        ]);
+        $updated = DB::table('sailor_gmail_connections')
+            ->where('id', $connection->id)
+            ->where('sync_lock_token', $disconnectLockToken)
+            ->update([
+                'refresh_token_encrypted' => $revoked ? Crypt::encryptString('') : $connection->refresh_token_encrypted,
+                'connection_status' => $revoked ? 'disconnected' : 'revocation_pending',
+                'pending_page_token' => null,
+                'sync_lock_token' => null,
+                'sync_lock_expires_at' => null,
+                'updated_at' => now(),
+            ]);
+
+        if ($updated !== 1) {
+            return $this->error('Gmail connection changed during disconnect. Retry after checking its status.', 409);
+        }
 
         if (!$revoked) {
             return response()->json([
