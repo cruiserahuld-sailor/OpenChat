@@ -102,14 +102,14 @@
         "Document plaintext SQLite and App Check limitations",
         "Run original web workflow regression tests"
       ],
-      "next_action": "Run Android, backend and MCP CI against the exact current branch head. Inspect any failure before changing code; no APK or integration success claim until verified.",
+      "next_action": "Run backend feature tests and exact-head CI for the new mail-route authorization coverage; then review remaining Firebase/Gmail lifecycle and original OpenChat regression findings.",
       "evidence": {
         "review_commit": "606362576e5bf94360109a2d9ac45e00f63df6ae",
         "mobile_auth_routes_commit": "79bfa83d12a35775e7d4728f92946116e8ad99e4",
         "unauthenticated_route_tests_commit": "0f11c14ad85032f712fb33894d7b225fa60aa02a",
         "backend_tests_run_id": 51780730718,
         "backend_tests_result": "success: 27 tests, 97 assertions",
-        "remaining": "live Firebase project token flow, physical-device validation, full original OpenChat regression and route-level abuse review",
+        "remaining": "Review complete for route grouping, Firebase owner verification, execution-token middleware, Gmail owner binding and mail evidence/proposal data scope. The current single-owner model is explicit; do not enable additional Firebase UIDs without owner_uid partitioning and per-owner constraints. Newly added route authorization tests await backend CI.",
         "android_backup_history_validation": {
           "helper_commit": "0bdac9517a3b9b95be78f918c307011086b3ab9c",
           "tests_commit": "0abeba9215bdfd0a75d19c2319504f8e3242b0c0",
@@ -238,6 +238,35 @@
             ],
             "regression_tests": "Added two feature tests: excluded records must not enter provider prompt; large opted-in pipeline context must remain under configured character cap. Tests authored and statically reviewed, not executed."
           }
+        },
+        "mail_route_boundary_review": {
+          "reviewed_head": "6bf7a49db61d328cd18db27a76809c0c231a3dfc",
+          "reviewed_files": [
+            "backend-server/routes/api.php",
+            "backend-server/app/Http/Controllers/SailorMailController.php",
+            "backend-server/app/Http/Middleware/AuthenticateSailorExecution.php",
+            "backend-server/app/Http/Middleware/AuthenticateFirebaseOwner.php",
+            "backend-server/app/Http/Kernel.php",
+            "backend-server/app/Http/Controllers/SailorGmailOAuthController.php",
+            "backend-server/database/migrations/2026_12_26_000006_create_sailor_mail_evidence_tables.php"
+          ],
+          "findings": [
+            "Mobile mail evidence/proposal routes are grouped behind Firebase owner authentication and rate limiting.",
+            "Private mail evidence/proposal routes are grouped behind the server-only execution bearer token and rate limiting.",
+            "Firebase middleware validates RS256 signature against Google secure-token certificates, project audience/issuer, subject, issued/expiry/authentication times, then matches the subject against the configured single-owner UID.",
+            "Mail evidence and proposals use shared tables without owner_uid partition columns. This is single-owner-only and is not safe to expose as a multi-tenant API without a schema and query-scope migration.",
+            "Gmail OAuth state is hashed, expiring, one-use and bound to the configured owner UID; Gmail connection lookups use the middleware-provided owner UID."
+          ],
+          "regression_tests_added": [
+            "Missing/wrong execution bearer tokens cannot read or mutate private mail evidence/proposals.",
+            "Missing Firebase authentication and a valid token for a non-allowlisted UID cannot read or mutate mobile mail evidence/proposals.",
+            "The allowlisted Firebase owner can read and ingest mobile mail evidence."
+          ],
+          "commits": [
+            "54e2f062e8ed492b53e515b13a97ea34c6ca844e",
+            "6bf7a49db61d328cd18db27a76809c0c231a3dfc"
+          ],
+          "verification": "Source reviewed and tests authored; tests not executed. Exact-head pull_request and push workflow lookups returned zero runs."
         }
       }
     },
