@@ -1097,11 +1097,6 @@ public final class MainActivity extends Activity {
         return matched>0&&expectedCurrent.equals(previousTo);
     }
 
-    private static boolean isAllowedStatus(String value,String[] allowed){
-        for(String status:allowed){if(status.equals(value))return true;}
-        return false;
-    }
-
     private void importBackup(){
         Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
