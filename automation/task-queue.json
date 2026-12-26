@@ -531,7 +531,7 @@
         "Daily digest",
         "No auto-send or auto-submit"
       ],
-      "next_action": "Run Android build/unit tests and validate notification permission/worker behaviour; then add scan-health and approval reminders to the command centre.",
+      "next_action": "Run Android Gradle/JUnit and backend PHPUnit against the exact head. If builds pass, perform device notification/approval-queue checks; then finish command-centre run history and daily digest.",
       "evidence": {
         "initial_approval_queue": {
           "backend_commit": "a8cd053b042579e1045dc328c57ed8b054839f49",
@@ -563,7 +563,8 @@
             "Deduplicates delivery by opportunity and due-date value.",
             "Does not contact a server or upload employer/role details."
           ],
-          "verification": "Source-reviewed only. Gradle/JUnit and physical-device notification tests remain outstanding."
+          "verification": "Source-reviewed after correcting the storage description to plaintext on-device SQLite and removing an unused import. Gradle/JUnit and physical-device permission/notification tests remain outstanding.",
+          "latest_commit": "d5d4aabdc102a8a6e84877076609362abf2d1af7"
         }
       }
     }
