@@ -102,7 +102,7 @@
         "Document plaintext SQLite and App Check limitations",
         "Run original web workflow regression tests"
       ],
-      "next_action": "Run exact-head Android, backend and MCP workflows from GitHub Actions. Current connector can inspect runs but cannot dispatch workflows; if no automatic runs appear, owner must use Actions > workflow > Run workflow on this branch. Continue route/session and original OpenChat regression audit after CI.",
+      "next_action": "Owner must run the three workflow_dispatch checks on feat/secure-chatgpt-mcp: Sailor One Android APK, Sailor One Backend CI and OpenChat MCP bridge. Exact-head run lookups currently return zero; available connector cannot dispatch workflows. After CI, continue original OpenChat route/session regression review.",
       "evidence": {
         "review_commit": "606362576e5bf94360109a2d9ac45e00f63df6ae",
         "mobile_auth_routes_commit": "79bfa83d12a35775e7d4728f92946116e8ad99e4",
@@ -133,7 +133,7 @@
           "fix_commit": "aed758ab846193409ac06226d8b69ae5856ca08b",
           "regression_test_commit": "fd486d3e7d85d0b41ff1893624de1d21eb6ac219",
           "regression_test": "backend-server/tests/Feature/ChatbotControllerConversationHistoryTest.php::test_public_widget_ignores_forged_client_history_and_restores_server_history",
-          "result": "Client transcript remains untrusted and server-owned. Public browser API now caps optional ignored history at 40 entries and 10,000 characters per entry; regression tests reject 41 entries and a 10,001-character entry. Backend tests not run locally because Composer dependencies are unavailable; exact-head CI still required.",
+          "result": "Server-owned history remains authoritative. The public browser API caps ignored client history at 40 entries and 10,000 characters per entry. Two regression tests reject oversized arrays and entries. Backend suite has not yet run on these commits.",
           "payload_limit_fix_commits": [
             "db1226a065cadf88d568ddd0abb79229c9ef2978",
             "bc8f5aad70059ce6544317c31ecf58b5bae9bea6"
@@ -271,6 +271,6 @@
       "job_application_submit"
     ],
     "evidence_retention_days": 30,
-    "note": "Backup merge now compares conservatively canonicalized source URLs (host/scheme case, default ports, fragments and known tracking parameters) while preserving requisition paths and meaningful query identifiers. Backup status history is reinserted oldest-first so SQLite's auto-increment IDs preserve the export's newest-first equal-timestamp tie-break order. Fourteen JUnit test methods are present in BackupStatusValidatorTest.java. Eleven local javac smoke scenarios passed for URL canonicalization and import ordering; not a Gradle/JUnit run. Latest exact-head push/PR workflow lookups and commit statuses return zero records; no workflow-dispatch tool is available. Backend feature tests, Gradle build and physical-device validation remain unverified. No merge, deployment or paid service activation. Public browser chat's ignored client transcript is now bounded to 40 entries and 10,000 characters per entry, with two regression tests. Backend tests remain unrun pending exact-head CI."
+    "note": "Backup merge now compares conservatively canonicalized source URLs (host/scheme case, default ports, fragments and known tracking parameters) while preserving requisition paths and meaningful query identifiers. Backup status history is reinserted oldest-first so SQLite's auto-increment IDs preserve the export's newest-first equal-timestamp tie-break order. Fourteen JUnit test methods are present in BackupStatusValidatorTest.java. Eleven local javac smoke scenarios passed for URL canonicalization and import ordering; not a Gradle/JUnit run. Latest exact-head push/PR workflow lookups and commit statuses return zero records; no workflow-dispatch tool is available. Backend feature tests, Gradle build and physical-device validation remain unverified. No merge, deployment or paid service activation. Public browser chat's ignored client transcript is now bounded to 40 entries and 10,000 characters per entry, with two regression tests. Backend tests remain unrun pending exact-head CI. The MCP workflow now also exposes workflow_dispatch with contents:read permissions, enabling manual validation. Backend browser chat now bounds ignored client history to 40 entries / 10,000 characters each, with two negative-path regression tests. These tests are not yet CI-verified."
   }
 }
