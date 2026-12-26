@@ -159,6 +159,36 @@ class SailorGmailOAuthTest extends TestCase
         $this->assertSame('connected', $connection->connection_status);
     }
 
+    public function test_callback_cannot_replace_tokens_while_sync_or_disconnect_holds_the_connection_lease(): void
+    {
+        $this->connectedMailbox();
+        DB::table('sailor_gmail_connections')->update([
+            'sync_lock_token' => 'active-operation',
+            'sync_lock_expires_at' => now()->addMinutes(5),
+        ]);
+        $originalToken = DB::table('sailor_gmail_connections')->value('refresh_token_encrypted');
+
+        $payload = $this->start();
+        parse_str((string) parse_url($payload['authorization_url'], PHP_URL_QUERY), $query);
+        Http::fake([
+            'oauth2.googleapis.com/token' => Http::response([
+                'access_token' => 'short-lived-access-token',
+                'refresh_token' => 'replacement-refresh-token',
+                'scope' => self::SCOPE,
+            ], 200),
+            'gmail.googleapis.com/gmail/v1/users/me/profile' => Http::response([
+                'emailAddress' => 'rahul@example.com',
+            ], 200),
+        ]);
+
+        $response = $this->callGoogleCallback($query['state']);
+
+        $this->assertSame(409, $response->getStatusCode());
+        $connection = DB::table('sailor_gmail_connections')->first();
+        $this->assertSame('active-operation', $connection->sync_lock_token);
+        $this->assertSame($originalToken, $connection->refresh_token_encrypted);
+    }
+
     public function test_callback_rejects_grants_without_exact_gmail_readonly_scope(): void
     {
         $payload = $this->start();
