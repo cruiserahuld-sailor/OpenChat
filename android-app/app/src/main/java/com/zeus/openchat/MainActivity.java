@@ -1069,6 +1069,11 @@ public final class MainActivity extends Activity {
                 .setNegativeButton("CLOSE",null).show();
         });
     }
+    private static boolean isAllowedStatus(String value,String[] allowed){
+        for(String status:allowed){if(status.equals(value))return true;}
+        return false;
+    }
+
     private void importBackup(){
         Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
@@ -1137,18 +1142,25 @@ public final class MainActivity extends Activity {
                 JSONArray historyItems=root.optJSONArray("status_history");
                 if((formatVersion!=1&&formatVersion!=2)||items==null||items.length()>5000||(formatVersion==2&&historyItems==null)|| (historyItems!=null&&historyItems.length()>50000))
                     throw new IllegalArgumentException("Unsupported or invalid backup");
+                Set<String> backupIds=new HashSet<>();
+                String[] allowedHistoryStatuses={"Interested","Researching","Registered","Enquiry","Applied","Assessment","Interview","Offer","Joining","Hired","Rejected","Withdrawn"};
                 for(int i=0;i<items.length();i++){
                     JSONObject item=items.optJSONObject(i);
                     if(item==null||item.optString("company").trim().isEmpty()||item.optString("role").trim().isEmpty())
                         throw new IllegalArgumentException("Backup contains an invalid application");
+                    String backupId=item.optString("id","").trim();
+                    if(historyItems!=null&&(backupId.isEmpty()||!backupIds.add(backupId)))
+                        throw new IllegalArgumentException("Backup contains a missing or duplicate application ID");
                 }
                 if(historyItems!=null){
                     for(int i=0;i<historyItems.length();i++){
                         JSONObject event=historyItems.optJSONObject(i);
                         if(event==null||event.optString("opportunity_id","").trim().isEmpty()
-                                ||event.optString("to_status","").trim().isEmpty()
+                                ||!backupIds.contains(event.optString("opportunity_id",""))
+                                ||!isAllowedStatus(event.optString("to_status",""),allowedHistoryStatuses)
+                                ||(!event.isNull("from_status")&&!isAllowedStatus(event.optString("from_status",""),allowedHistoryStatuses))
                                 ||event.optLong("changed_at",0L)<=0L)
-                            throw new IllegalArgumentException("Backup contains invalid status history");
+                            throw new IllegalArgumentException("Backup contains invalid or unlinked status history");
                     }
                 }
                 int added=db.mergeFromBackup(items,historyItems);
