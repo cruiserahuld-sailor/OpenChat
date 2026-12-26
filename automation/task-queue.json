@@ -102,7 +102,7 @@
         "Document plaintext SQLite and App Check limitations",
         "Run original web workflow regression tests"
       ],
-      "next_action": "Owner must run the three workflow_dispatch checks on feat/secure-chatgpt-mcp: Sailor One Android APK, Sailor One Backend CI and OpenChat MCP bridge. Exact-head run lookups currently return zero; available connector cannot dispatch workflows. After CI, continue original OpenChat route/session regression review.",
+      "next_action": "Run exact-head Android, backend and MCP workflows using GitHub Actions UI (workflow_dispatch). Current connector can inspect runs but cannot dispatch. Once CI is available, fix any build/test regressions; then continue Android database migration/backup and browser session isolation review.",
       "evidence": {
         "review_commit": "606362576e5bf94360109a2d9ac45e00f63df6ae",
         "mobile_auth_routes_commit": "79bfa83d12a35775e7d4728f92946116e8ad99e4",
@@ -116,7 +116,7 @@
           "integration_commit": "32dfda1dcc0aaf946fff22a7e9072bf05ec9e603",
           "current_head": "32dfda1dcc0aaf946fff22a7e9072bf05ec9e603",
           "unit_test_file": "android-app/app/src/test/java/com/zeus/openchat/BackupStatusValidatorTest.java",
-          "unit_test_cases": 14,
+          "unit_test_cases": 15,
           "coverage": [
             "source host/scheme case and default-port canonicalization",
             "fragment and known analytics parameter removal",
@@ -126,7 +126,15 @@
             "oldest-first re-insertion to preserve equal-timestamp SQLite ID ordering"
           ],
           "local_smoke_result": "11/11 javac smoke scenarios passed for URL canonicalization and history insertion order. These are local pure-Java smoke checks, not Gradle/JUnit or full Android build.",
-          "outstanding": "Full Gradle/JUnit run, exact-head Android workflow, backup round-trip on device."
+          "outstanding": "Full Gradle/JUnit run, exact-head Android workflow, backup round-trip on device.",
+          "strict_schema": {
+            "validator_commit": "932484e575796f1999c96fa0d41b3dd351185b89",
+            "test_commit": "2f5f0d76940f463d2be61799a21276c40c58fad1",
+            "parser_commit": "a4943ee11725a8d823f38da7cbda074b7a773f7a",
+            "coverage": "Rejects missing from_status while accepting explicit JSON null for the baseline event."
+          },
+          "latest_test_file_sha": "505895c8ba351004d311b8c4c610b2b2200ae495",
+          "latest_helper_blob_sha": "dd2fb427879354a0451ba9c920821556a7a599ed"
         },
         "legacy_chat_transcript_trust_boundary": {
           "finding": "The original public web-widget controller previously preferred non-empty client-supplied history over server history, contrary to the intended trust boundary.",
@@ -145,6 +153,19 @@
           "reviewed_commit": "8323d33e637f52d1460ca91c67d75981be89a7d1",
           "result": "Static review found dashboard management grouped behind fail-closed dashboard.basic credentials; server execution APIs behind a 32+ character bearer-token middleware; mobile workspace APIs behind Firebase JWT verification and configured owner UID; public token-addressed chat endpoints remain rate-limited by the Laravel API limit (60/minute/IP).",
           "caveat": "Static review only; no live deployment or dynamic abuse test."
+        },
+        "android_encrypted_chat_archive": {
+          "store_commit": "e513bfcd5f24a4249f678e32f3661d0744796aaf",
+          "activity_commit": "635ba070c4479831bf06b7c12fc30cdc3ab69920",
+          "send_state_commit": "699323c49d8a1470137cd9eb006e7eca0a9344c4",
+          "changes": [
+            "Encrypted archive decryption/JSON failures now surface as unavailable instead of silently returning an empty transcript.",
+            "Truncated archive is rejected.",
+            "Encrypted transcript writes use synchronous SharedPreferences commit and throw if commit fails.",
+            "Sending is blocked when existing history cannot be loaded or a save fails, preventing new transcript writes over an unreadable archive.",
+            "Send controls remain disabled after persistence failure."
+          ],
+          "verification": "Static source review only. Android Keystore and SharedPreferences runtime behaviour, Gradle unit tests, and physical-device recovery path remain unverified."
         }
       }
     },
@@ -271,6 +292,6 @@
       "job_application_submit"
     ],
     "evidence_retention_days": 30,
-    "note": "Backup merge now compares conservatively canonicalized source URLs (host/scheme case, default ports, fragments and known tracking parameters) while preserving requisition paths and meaningful query identifiers. Backup status history is reinserted oldest-first so SQLite's auto-increment IDs preserve the export's newest-first equal-timestamp tie-break order. Fourteen JUnit test methods are present in BackupStatusValidatorTest.java. Eleven local javac smoke scenarios passed for URL canonicalization and import ordering; not a Gradle/JUnit run. Latest exact-head push/PR workflow lookups and commit statuses return zero records; no workflow-dispatch tool is available. Backend feature tests, Gradle build and physical-device validation remain unverified. No merge, deployment or paid service activation. Public browser chat's ignored client transcript is now bounded to 40 entries and 10,000 characters per entry, with two regression tests. Backend tests remain unrun pending exact-head CI. The MCP workflow now also exposes workflow_dispatch with contents:read permissions, enabling manual validation. Backend browser chat now bounds ignored client history to 40 entries / 10,000 characters each, with two negative-path regression tests. These tests are not yet CI-verified."
+    "note": "Backup merge now compares conservatively canonicalized source URLs (host/scheme case, default ports, fragments and known tracking parameters) while preserving requisition paths and meaningful query identifiers. Backup status history is reinserted oldest-first so SQLite's auto-increment IDs preserve the export's newest-first equal-timestamp tie-break order. Fourteen JUnit test methods are present in BackupStatusValidatorTest.java. Eleven local javac smoke scenarios passed for URL canonicalization and import ordering; not a Gradle/JUnit run. Latest exact-head push/PR workflow lookups and commit statuses return zero records; no workflow-dispatch tool is available. Backend feature tests, Gradle build and physical-device validation remain unverified. No merge, deployment or paid service activation. Public browser chat's ignored client transcript is now bounded to 40 entries and 10,000 characters per entry, with two regression tests. Backend tests remain unrun pending exact-head CI. The MCP workflow now also exposes workflow_dispatch with contents:read permissions, enabling manual validation. Backend browser chat now bounds ignored client history to 40 entries / 10,000 characters each, with two negative-path regression tests. These tests are not yet CI-verified. Backup validation now distinguishes a missing from_status property from an explicit null baseline. Android encrypted chat persistence now fails closed: unreadable/truncated archives are preserved, sending pauses, and failed writes are surfaced instead of silently continuing. These new Android changes are static-reviewed but not yet Gradle/JUnit or device-verified."
   }
 }
