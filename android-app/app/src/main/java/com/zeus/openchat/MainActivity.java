@@ -1192,6 +1192,12 @@ public final class MainActivity extends Activity {
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
     private static final class LocalDb extends SQLiteOpenHelper{
         LocalDb(Activity a){super(a,"sailor_one_local.db",null,4);}
+        @Override public void onConfigure(SQLiteDatabase database){
+            super.onConfigure(database);
+            // Keep the declared opportunity -> status-history relationship active
+            // for every connection, not merely documented in the CREATE TABLE SQL.
+            database.setForeignKeyConstraintsEnabled(true);
+        }
         public void onCreate(SQLiteDatabase d){d.execSQL("CREATE TABLE opportunities(id INTEGER PRIMARY KEY AUTOINCREMENT,company TEXT NOT NULL,role TEXT NOT NULL,department TEXT,cruise_line TEXT,location TEXT,source_url TEXT,apply_url TEXT,status TEXT NOT NULL DEFAULT 'Interested',notes TEXT,created_at INTEGER NOT NULL,follow_up_at INTEGER)");createHistoryTable(d);}
         public void onUpgrade(SQLiteDatabase d,int o,int n){if(o<3){createHistoryTable(d);d.execSQL("INSERT INTO opportunity_status_history(opportunity_id,from_status,to_status,changed_at,note) SELECT id,NULL,status,created_at,'Baseline captured during upgrade; earlier stage-change dates were not available.' FROM opportunities");}if(o<4){d.execSQL("ALTER TABLE opportunities ADD COLUMN follow_up_at INTEGER");}}
         private void createHistoryTable(SQLiteDatabase d){d.execSQL("CREATE TABLE IF NOT EXISTS opportunity_status_history(id INTEGER PRIMARY KEY AUTOINCREMENT,opportunity_id INTEGER NOT NULL,from_status TEXT,to_status TEXT NOT NULL,changed_at INTEGER NOT NULL,note TEXT,FOREIGN KEY(opportunity_id) REFERENCES opportunities(id) ON DELETE CASCADE)");d.execSQL("CREATE INDEX IF NOT EXISTS idx_opportunity_status_history_record_time ON opportunity_status_history(opportunity_id,changed_at,id)");}
