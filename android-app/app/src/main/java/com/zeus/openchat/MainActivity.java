@@ -1071,7 +1071,7 @@ public final class MainActivity extends Activity {
     }
     // Local backup exports history newest-first. The pure validator walks each
     // opportunity's events backwards and also verifies timestamp chronology.
-    private static boolean hasValidStatusChain(JSONObject item,JSONArray historyItems,String[] allowed){
+    private static boolean hasValidStatusChain(JSONObject item,JSONArray historyItems){
         String backupId=item.optString("id","");
         String expectedCurrent=item.optString("status","Interested");
         java.util.List<BackupStatusValidator.StatusEvent> events=new java.util.ArrayList<>();
@@ -1166,7 +1166,7 @@ public final class MainActivity extends Activity {
                     String itemStatus=item.optString("status","Interested");
                     if(!BackupStatusValidator.isAllowedStatus(itemStatus))
                         throw new IllegalArgumentException("Backup contains an invalid application stage");
-                    if(historyItems!=null&&!hasValidStatusChain(item,historyItems,allowedHistoryStatuses))
+                    if(historyItems!=null&&!hasValidStatusChain(item,historyItems))
                         throw new IllegalArgumentException("Backup status history is incomplete or inconsistent with the current stage");
                 }
                 if(historyItems!=null){
