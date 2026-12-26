@@ -115,7 +115,7 @@ final class BackupStatusValidator {
         for (int i = newestFirst.size() - 1; i >= 0; i--) {
             StatusEvent event = newestFirst.get(i);
             if (event == null || !backupId.equals(event.opportunityId)) continue;
-            if (!isAllowedStatus(event.toStatus)
+            if (!event.fromStatusPresent || !isAllowedStatus(event.toStatus)
                     || (event.fromStatus != null && !isAllowedStatus(event.fromStatus))
                     || event.changedAt <= 0L
                     || (matched > 0 && event.changedAt < previousChangedAt)) {
@@ -138,12 +138,19 @@ final class BackupStatusValidator {
         final String fromStatus;
         final String toStatus;
         final long changedAt;
+        final boolean fromStatusPresent;
 
         StatusEvent(String opportunityId, String fromStatus, String toStatus, long changedAt) {
+            this(opportunityId, fromStatus, toStatus, changedAt, true);
+        }
+
+        StatusEvent(String opportunityId, String fromStatus, String toStatus,
+                    long changedAt, boolean fromStatusPresent) {
             this.opportunityId = opportunityId;
             this.fromStatus = fromStatus;
             this.toStatus = toStatus;
             this.changedAt = changedAt;
+            this.fromStatusPresent = fromStatusPresent;
         }
     }
 }
