@@ -34,7 +34,7 @@ final class ChatMemoryStore {
             System.arraycopy(packed, 0, iv, 0, 12);
             System.arraycopy(packed, 12, ciphertext, 0, ciphertext.length);
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-            cipher.init(Cipher.DECRYPT_MODE, key(), new GCMParameterSpec(128, iv));
+            cipher.init(Cipher.DECRYPT_MODE, existingKey(), new GCMParameterSpec(128, iv));
             String json = new String(cipher.doFinal(ciphertext), StandardCharsets.UTF_8);
             return new JSONArray(json);
     }
@@ -58,6 +58,19 @@ final class ChatMemoryStore {
 
     private static SharedPreferences prefs(Context context) {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    private static SecretKey existingKey() throws Exception {
+        KeyStore store = KeyStore.getInstance("AndroidKeyStore");
+        store.load(null);
+        if (!store.containsAlias(KEY_ALIAS)) {
+            throw new IllegalStateException("Encrypted chat archive exists but its Android Keystore key is missing.");
+        }
+        SecretKey existing = (SecretKey) store.getKey(KEY_ALIAS, null);
+        if (existing == null) {
+            throw new IllegalStateException("Android Keystore did not return the existing chat archive key.");
+        }
+        return existing;
     }
 
     private static SecretKey key() throws Exception {
