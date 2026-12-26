@@ -309,6 +309,22 @@ class SailorGmailOAuthController extends Controller
                 $scanned++;
             }
 
+            $hasMore = !empty($listResponse->json('nextPageToken'));
+            if ($failed > 0 || $hasMore) {
+                // Do not advance the checkpoint until every result in this bounded page is processed.
+                // Inserted evidence is idempotent, so a retry safely re-reads already stored messages.
+                return response()->json([
+                    'synced' => true,
+                    'mailbox' => $connection->mailbox_email,
+                    'scanned' => $scanned,
+                    'inserted' => $inserted,
+                    'failed' => $failed,
+                    'partial' => true,
+                    'next_page_available' => $hasMore,
+                    'message' => 'Sync was partial. The previous checkpoint was preserved; retry to process remaining messages safely.',
+                ], 200, ['Cache-Control' => 'no-store']);
+            }
+
             $profileResponse = Http::withToken($accessToken)->acceptJson()->timeout(10)->get(self::PROFILE_URL);
             if (!$profileResponse->successful()) {
                 return $this->error('Messages were checked, but Gmail sync checkpoint could not be verified. Retry safely.', 502);
@@ -325,9 +341,9 @@ class SailorGmailOAuthController extends Controller
                 'mailbox' => $connection->mailbox_email,
                 'scanned' => $scanned,
                 'inserted' => $inserted,
-                'failed' => $failed,
-                'partial' => $failed > 0 || !empty($listResponse->json('nextPageToken')),
-                'next_page_available' => !empty($listResponse->json('nextPageToken')),
+                'failed' => 0,
+                'partial' => false,
+                'next_page_available' => false,
                 'message' => 'Recent message metadata and bounded snippets were read. No attachments or message modifications were requested.',
             ], 200, ['Cache-Control' => 'no-store']);
         } catch (Throwable $error) {
