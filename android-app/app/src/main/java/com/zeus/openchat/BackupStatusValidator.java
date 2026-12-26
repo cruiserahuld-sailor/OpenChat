@@ -1,6 +1,5 @@
 package com.zeus.openchat;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -63,16 +62,5 @@ final class BackupStatusValidator {
             this.toStatus = toStatus;
             this.changedAt = changedAt;
         }
-    }
-
-    static List<StatusEvent> eventsForOpportunity(String backupId, List<StatusEvent> events) {
-        if (events == null || events.isEmpty()) return Collections.emptyList();
-        List<StatusEvent> matching = new ArrayList<>();
-        for (StatusEvent event : events) {
-            if (event != null && backupId != null && backupId.equals(event.opportunityId)) {
-                matching.add(event);
-            }
-        }
-        return matching;
     }
 }
