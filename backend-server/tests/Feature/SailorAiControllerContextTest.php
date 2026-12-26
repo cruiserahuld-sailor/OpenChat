@@ -32,7 +32,7 @@ class SailorAiControllerContextTest extends TestCase
             $context = json_decode($contextJson, true);
 
             $this->assertSame('general', $taskType);
-            $this->assertSame('allowed reference', $context['profile_memory'][0]['key']);
+            $this->assertSame('allowed.memory', $context['profile_memory'][0]['key']);
             $this->assertCount(1, $context['profile_memory']);
             $this->assertSame('Allowed Cruise Line', $context['recruitment_pipeline'][0]['employer']);
             $this->assertCount(1, $context['recruitment_pipeline']);
@@ -65,7 +65,7 @@ class SailorAiControllerContextTest extends TestCase
         }
 
         $router = Mockery::mock(FreeAiRouter::class);
-        $router->shouldReceive('respond')->once()->withArgs(function (string $prompt) {
+        $router->shouldReceive('respond')->once()->withArgs(function (string $prompt, string $taskType) {
             $start = strpos($prompt, 'Persistent Sailor One memory (JSON): ');
             $end = strpos($prompt, "\n\nUser request:", $start);
             $contextJson = substr($prompt, $start + strlen('Persistent Sailor One memory (JSON): '), $end - ($start + strlen('Persistent Sailor One memory (JSON): ')));
