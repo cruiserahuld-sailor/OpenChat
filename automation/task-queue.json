@@ -102,7 +102,7 @@
         "Document plaintext SQLite and App Check limitations",
         "Run original web workflow regression tests"
       ],
-      "next_action": "Run backend feature tests and exact-head CI for the Firebase nbf and mobile mail-route authorization regression tests; then continue reviewing original OpenChat session isolation, Gmail lifecycle and remaining authorization surfaces.",
+      "next_action": "Run backend feature tests and exact-head CI for scanner SSRF hardening plus the outstanding Firebase/mail authorization tests; then review URL-fetch boundaries in other discovery and connector paths.",
       "evidence": {
         "review_commit": "606362576e5bf94360109a2d9ac45e00f63df6ae",
         "mobile_auth_routes_commit": "79bfa83d12a35775e7d4728f92946116e8ad99e4",
@@ -283,6 +283,22 @@
             "Mobile and private mail routes share the same evidence tables; mailbox key is now constrained to primary, matching the single configured Gmail connection."
           ],
           "verification": "Source-reviewed. Tests authored but not executed. Exact-head pull_request workflow lookup returned zero runs for d34de7866b01fa96cb8cd47334b8074d7fb31ce1. No PHP/Laravel test runner available in the current working environment."
+        },
+        "scanner_ssrf_hardening": {
+          "reviewed_head": "5358bcf713bb7089095a1ca677b7315f121e846e",
+          "implementation_commit": "67f2f599233a5238ea4651c919260c175238aaa7",
+          "syntax_correction_commit": "caab1cbf5afc0171caf292949f5de97446af15c1",
+          "changes": [
+            "Initial official-source URLs now require credential-free HTTPS on the default port (443).",
+            "Discovered same-host links reject embedded URL credentials and non-default ports before any HTTP request.",
+            "Canonical JobPosting URLs pass through the same URL validation before being persisted."
+          ],
+          "regression_tests": [
+            "Reject non-default port on the initial source URL without issuing an HTTP request.",
+            "Reject credential-bearing and non-default-port discovered links.",
+            "Reject credential-bearing and non-default-port canonical posting URLs."
+          ],
+          "verification": "Changes and tests committed. Source re-fetched at latest head and reviewed. No PHPUnit execution or exact-head CI workflow/status record available yet."
         }
       }
     },
