@@ -1,6 +1,14 @@
 package com.zeus.openchat;
 
+import android.Manifest;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.content.SharedPreferences;
 
 import androidx.annotation.NonNull;
@@ -108,6 +116,7 @@ public final class DailyJobRefreshWorker extends Worker {
         } catch (Exception ignored) {
             // A malformed cache is treated as an empty prior snapshot, never as job data.
         }
+        boolean hadPriorSnapshot = prefs.contains("job_feed_ids");
         int newlyAvailable = 0;
         for (String id : currentIds) if (!previousIds.contains(id)) newlyAvailable++;
 
@@ -131,6 +140,37 @@ public final class DailyJobRefreshWorker extends Worker {
             editor.putString("job_scan_error", latestScan.optString("error_message", ""));
         }
         editor.apply();
+        if (hadPriorSnapshot && newlyAvailable > 0) {
+            notifyNewRoles(getApplicationContext(), newlyAvailable);
+        }
         return Result.success();
+    }
+
+    private void notifyNewRoles(Context context, int count) {
+        if (Build.VERSION.SDK_INT >= 33
+                && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        if (manager == null) return;
+        String channelId = "sailor_one_job_digest";
+        if (Build.VERSION.SDK_INT >= 26) {
+            manager.createNotificationChannel(new NotificationChannel(
+                    channelId, "New shipboard job leads", NotificationManager.IMPORTANCE_DEFAULT));
+        }
+        Intent launch = new Intent(context, MainActivity.class);
+        launch.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent pending = PendingIntent.getActivity(context, 7002, launch,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder builder = Build.VERSION.SDK_INT >= 26
+                ? new Notification.Builder(context, channelId)
+                : new Notification.Builder(context);
+        manager.notify(7002, builder.setSmallIcon(R.drawable.ic_sailor_one)
+                .setContentTitle("New shipboard roles found")
+                .setContentText(count + " new listings from your saved official sources. Review them in Sailor One.")
+                .setContentIntent(pending)
+                .setAutoCancel(true)
+                .build());
     }
 }
