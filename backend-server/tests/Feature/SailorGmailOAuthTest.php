@@ -456,6 +456,21 @@ class SailorGmailOAuthTest extends TestCase
         $this->assertSame(0, DB::table('sailor_mail_evidence')->count());
     }
 
+    public function test_disconnect_does_not_claim_revocation_when_stored_token_cannot_be_decrypted(): void
+    {
+        $this->connectedMailbox();
+        DB::table('sailor_gmail_connections')->update(['refresh_token_encrypted' => 'unreadable-ciphertext']);
+
+        Http::fake();
+        $response = app(SailorGmailOAuthController::class)->disconnect($this->ownerRequest());
+
+        $this->assertSame(202, $response->getStatusCode());
+        $connection = DB::table('sailor_gmail_connections')->first();
+        $this->assertSame('revocation_pending', $connection->connection_status);
+        $this->assertSame('unreadable-ciphertext', $connection->refresh_token_encrypted);
+        Http::assertNothingSent();
+    }
+
     public function test_disconnect_retries_google_revocation_without_reenabling_local_sync(): void
     {
         $this->connectedMailbox();
@@ -511,7 +526,9 @@ class SailorGmailOAuthTest extends TestCase
             'sync_lock_token' => 'active-sync',
             'sync_lock_expires_at' => now()->addMinutes(5),
         ]);
+        Http::fake();
         $blockedDisconnect = $controller->disconnect($this->ownerRequest());
+        Http::assertNothingSent();
         $this->assertSame(409, $blockedDisconnect->getStatusCode());
         $this->assertSame('connected', DB::table('sailor_gmail_connections')->value('connection_status'));
 
