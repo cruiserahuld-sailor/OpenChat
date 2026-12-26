@@ -73,11 +73,13 @@ class SailorExecutionController extends Controller
             ->get();
 
         $actions->each(function (SailorActionRequest $action): void {
-            if ($action->action_type !== 'prepare_application_pack') {
-                return;
-            }
+            $job = $action->action_type === 'prepare_application_pack'
+                ? SailorJobLead::query()->find($action->input['job_lead_id'] ?? null)
+                : null;
 
-            $job = SailorJobLead::query()->find($action->input['job_lead_id'] ?? null);
+            // Candidate profile and motivation are needed only by the executor,
+            // never by the queue list UI.
+            $action->makeHidden(['input', 'result', 'failure_reason']);
             $action->setAttribute('job', $job ? [
                 'company' => $job->company,
                 'role' => $job->role,
@@ -167,13 +169,21 @@ class SailorExecutionController extends Controller
 
     public function rejectAction(string $id): JsonResponse
     {
-        $action = SailorActionRequest::query()->findOrFail($id);
-        if ($action->status !== 'pending_approval') {
+        $rejected = DB::transaction(function () use ($id) {
+            $action = SailorActionRequest::query()->lockForUpdate()->findOrFail($id);
+            if ($action->status !== 'pending_approval') {
+                return null;
+            }
+
+            $action->status = 'rejected';
+            $action->save();
+            return $action;
+        });
+
+        if ($rejected === null) {
             return response()->json(['error' => 'Only pending actions can be rejected.'], 409);
         }
 
-        $action->status = 'rejected';
-        $action->save();
-        return response()->json(['data' => $action]);
+        return response()->json(['data' => $rejected]);
     }
 }
