@@ -1,37 +1,75 @@
 <?php
 
-namespace App\Http;
+namespace App\\Http;
 
-use Exception;
-use GuzzleHttp\Client;
-use Illuminate\Support\Facades\Storage;
+use GuzzleHttp\\Client;
+use Throwable;
+use Illuminate\\Support\\Facades\\Storage;
 
 trait GetLogoFromUrlTrait
 {
-    public static function getLogo($url): ?string
+    private const MAX_LOGO_BYTES = 1048576;
+
+    protected function makeLogoClient(): Client
     {
+        return new Client([
+            'timeout' => 5,
+            'connect_timeout' => 3,
+            'allow_redirects' => false,
+            'verify' => true,
+            'http_errors' => false,
+        ]);
+    }
+
+    public function getLogo($url): ?string
+    {
+        if (!is_string($url) || strlen($url) > 2048) {
+            return null;
+        }
+
+        $parts = parse_url($url);
+        if (!$parts
+            || strtolower((string) ($parts['scheme'] ?? '')) !== 'https'
+            || empty($parts['host'])
+            || isset($parts['user'])
+            || isset($parts['pass'])
+            || (isset($parts['port']) && (int) $parts['port'] !== 443)) {
+            return null;
+        }
+
+        $domain = strtolower(rtrim((string) $parts['host'], '.'));
+        if (filter_var($domain, FILTER_VALIDATE_IP)
+            || !preg_match('/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$/i', $domain)) {
+            return null;
+        }
+
         try {
-            // Extract domain name from URL
-            $domain = parse_url($url, PHP_URL_HOST);
+            // Only the validated hostname is sent to the fixed logo provider.
+            // Stream and cap the response so an upstream cannot exhaust memory.
+            $response = $this->makeLogoClient()->get(
+                'https://logo.clearbit.com/' . rawurlencode($domain),
+                ['stream' => true]
+            );
 
-            // Make request to Clearbit API using Guzzle client
-            $client = new Client();
-            $response = $client->get('https://logo.clearbit.com/' . $domain);
-
-            // Check if request was successful
-            if ($response->getStatusCode() == 200) {
-                // Generate hashed name for logo file
-                $logoName = md5($domain) . '.png';
-
-                // Store logo file using Laravel's Storage
-                Storage::disk('public')->put($logoName, $response->getBody());
-
-                // Return logo file name
-                return $logoName;
-            } else {
+            if ($response->getStatusCode() !== 200
+                || !str_starts_with(strtolower($response->getHeaderLine('Content-Type')), 'image/png')) {
                 return null;
             }
-        } catch (Exception $e) {
+
+            $contentLength = $response->getHeaderLine('Content-Length');
+            if ($contentLength !== '' && (!ctype_digit($contentLength) || (int) $contentLength > self::MAX_LOGO_BYTES)) {
+                return null;
+            }
+
+            $body = $response->getBody();
+            $logoBytes = $body->read(self::MAX_LOGO_BYTES + 1);
+            if (strlen($logoBytes) > self::MAX_LOGO_BYTES || !str_starts_with($logoBytes, "\\x89PNG\\r\\n\\x1a\\n")) {
+                return null;
+            }
+
+            $logoName = md5($domain) . '.png';
+            return Storage::disk('public')->put($logoName, $logoBytes) ? $logoName : null;
+        } catch (Throwable $error) {
             return null;
         }
     }
