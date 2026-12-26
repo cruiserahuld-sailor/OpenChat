@@ -7,7 +7,7 @@ return [
             'enabled' => env('SAILOR_AI_GEMINI_ENABLED', false),
             'free_confirmed' => env('SAILOR_AI_GEMINI_FREE_CONFIRMED', false),
             'driver' => 'gemini',
-            'model' => env('SAILOR_AI_GEMINI_MODEL', 'gemini-2.5-flash'),
+            'model' => env('SAILOR_AI_GEMINI_MODEL', 'gemini-3.8-flash'),
             'api_key' => env('SAILOR_AI_GEMINI_API_KEY', ''),
             'base_url' => 'https://generativelanguage.googleapis.com/v1beta',
             'priority' => 10,
