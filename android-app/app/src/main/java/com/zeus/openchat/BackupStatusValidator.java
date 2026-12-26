@@ -16,6 +16,13 @@ final class BackupStatusValidator {
         return value != null && ALLOWED.contains(value);
     }
 
+    /** Compare source URLs without conflating distinct requisitions at one employer. */
+    static boolean sameOpportunitySource(String left, String right) {
+        String a = left == null ? "" : left.trim();
+        String b = right == null ? "" : right.trim();
+        return a.equals(b);
+    }
+
     /**
      * Export order is newest-first. Validate the transition chain in chronological
      * order and reject timestamps that move backwards. Equal timestamps are valid:
