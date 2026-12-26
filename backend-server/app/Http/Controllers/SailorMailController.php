@@ -11,7 +11,10 @@ class SailorMailController extends Controller
 {
     public function evidence(Request $request): JsonResponse
     {
-        $mailbox = $request->string('mailbox_key', 'primary')->toString();
+        $filters = $request->validate([
+            'mailbox_key' => ['nullable', 'in:primary'],
+        ]);
+        $mailbox = $filters['mailbox_key'] ?? 'primary';
 
         return response()->json([
             'data' => DB::table('sailor_mail_evidence')
@@ -27,7 +30,7 @@ class SailorMailController extends Controller
     {
         $data = $request->validate([
             'provider' => ['nullable', 'in:gmail'],
-            'mailbox_key' => ['nullable', 'string', 'max:180'],
+            'mailbox_key' => ['nullable', 'in:primary'],
             'external_message_id' => ['required', 'string', 'max:255'],
             'thread_id' => ['nullable', 'string', 'max:255'],
             'received_at' => ['nullable', 'date'],
