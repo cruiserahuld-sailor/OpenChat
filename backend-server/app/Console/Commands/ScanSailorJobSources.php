@@ -170,8 +170,9 @@ class ScanSailorJobSources extends Command
     {
         $parts = parse_url($url);
         if (!$parts || strtolower((string) ($parts['scheme'] ?? '')) !== 'https'
-            || empty($parts['host']) || isset($parts['user']) || isset($parts['pass'])) {
-            throw new \RuntimeException('Only credential-free HTTPS source URLs are permitted.');
+            || empty($parts['host']) || isset($parts['user']) || isset($parts['pass'])
+            || (isset($parts['port']) && (int) $parts['port'] !== 443)) {
+            throw new \\RuntimeException('Only credential-free HTTPS source URLs on the default port are permitted.');
         }
         return $url;
     }
@@ -232,7 +233,11 @@ class ScanSailorJobSources extends Command
             else $href = 'https://' . $parts['host'] . rtrim(dirname($parts['path'] ?? '/'), '/') . '/' . $href;
         }
         $parts = parse_url($href);
-        if (!$parts || strtolower((string) ($parts['scheme'] ?? '')) !== 'https' || empty($parts['host'])) return null;
+        if (!$parts || strtolower((string) ($parts['scheme'] ?? '')) !== 'https'
+            || empty($parts['host']) || isset($parts['user']) || isset($parts['pass'])
+            || (isset($parts['port']) && (int) $parts['port'] !== 443)) {
+            return null;
+        }
         return $href;
     }
 
