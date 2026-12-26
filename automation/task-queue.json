@@ -102,7 +102,7 @@
         "Document plaintext SQLite and App Check limitations",
         "Run original web workflow regression tests"
       ],
-      "next_action": "Obtain backend and Android CI for the current feature-branch head, including the forged-browser-transcript regression test and backup-history JUnit suite. Then continue static/controller review and original OpenChat web regressions; keep live Firebase, physical-device and dynamic browser checks explicitly open.",
+      "next_action": "Obtain backend and Android CI for the current feature-branch head, including the forged-browser-transcript feature test and expanded backup-history JUnit suite. Then continue original OpenChat web regression review; keep live Firebase, physical-device and dynamic browser checks explicitly open.",
       "evidence": {
         "review_commit": "606362576e5bf94360109a2d9ac45e00f63df6ae",
         "mobile_auth_routes_commit": "79bfa83d12a35775e7d4728f92946116e8ad99e4",
@@ -111,11 +111,11 @@
         "backend_tests_result": "success: 27 tests, 97 assertions",
         "remaining": "live Firebase project token flow, physical-device validation, full original OpenChat regression and route-level abuse review",
         "android_backup_history_validation": {
-          "helper_commit": "e46a13643bfebda95c70d2e7b6f184797698c43d",
-          "integration_commit": "8323d33e637f52d1460ca91c67d75981be89a7d1",
+          "helper_commit": "b8a99c3e5001b8db59c706e2dafea9ed5c85dbbd",
+          "integration_commit": "1e359daf79e67ee68fd1f4d50d56f4ab577f210d",
           "unit_test_file": "android-app/app/src/test/java/com/zeus/openchat/BackupStatusValidatorTest.java",
-          "unit_test_cases": 8,
-          "local_smoke_result": "9 javac smoke scenarios passed against the extracted pure Java validator; this is not a Gradle/JUnit run or full Android build.",
+          "unit_test_cases": 10,
+          "local_smoke_result": "11 javac smoke scenarios passed against the extracted pure Java validator, including invalid from-status and empty-history rejection; this is not a Gradle/JUnit run or full Android build.",
           "current_head": "8323d33e637f52d1460ca91c67d75981be89a7d1",
           "ci_status": "No push or pull_request workflow run and no commit check-runs are recorded for this exact head."
         },
@@ -256,6 +256,6 @@
       "job_application_submit"
     ],
     "evidence_retention_days": 30,
-    "note": "Current branch includes backup status-history chronology validation with eight JUnit cases and a public-widget trust-boundary fix with a forged-transcript regression test. Nine local javac smoke scenarios passed for the pure Java backup validator. Exact-head backend/Android GitHub Actions runs and commit check-runs remain absent, so PHP feature tests, Gradle/JUnit and Android build are unverified. Static route review: dashboard protected by fail-closed Basic auth, execution APIs by server bearer token, mobile APIs by Firebase owner UID, public chat remains rate-limited. Physical-device validation remains owner-blocked; Gmail and official job scanning remain offline pending approved runtime/owner setup. No merge, deployment or paid service activation."
+    "note": "Current branch includes backup status-history chronology and transition-endpoint validation with ten JUnit regression cases, plus a public-widget trust-boundary fix with a forged-transcript feature test. Eleven local javac smoke scenarios pass for the pure Java backup validator. Exact-head backend/Android GitHub Actions runs and commit check-runs remain absent, so PHP feature tests, Gradle/JUnit and Android build are unverified. Static route review: dashboard protected by fail-closed Basic auth, execution APIs by server bearer token, mobile APIs by Firebase owner UID, public chat remains rate-limited. Physical-device validation remains owner-blocked; Gmail and official job scanning remain offline pending approved runtime/owner setup. No merge, deployment or paid service activation."
   }
 }
