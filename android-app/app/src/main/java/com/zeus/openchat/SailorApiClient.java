@@ -64,6 +64,26 @@ final class SailorApiClient {
         request(user, "GET", "/sailor/v1/mobile/applications", null, callback);
     }
 
+    void getPendingActions(FirebaseUser user, Callback callback) {
+        request(user, "GET", "/sailor/v1/mobile/actions/pending", null, callback);
+    }
+
+    void approveAction(FirebaseUser user, String actionId, Callback callback) {
+        if (actionId == null || !actionId.matches("[a-fA-F0-9-]{36}")) {
+            postError(callback, "Invalid action identifier.");
+            return;
+        }
+        request(user, "POST", "/sailor/v1/mobile/actions/" + actionId + "/approve", new JSONObject(), callback);
+    }
+
+    void rejectAction(FirebaseUser user, String actionId, Callback callback) {
+        if (actionId == null || !actionId.matches("[a-fA-F0-9-]{36}")) {
+            postError(callback, "Invalid action identifier.");
+            return;
+        }
+        request(user, "POST", "/sailor/v1/mobile/actions/" + actionId + "/reject", new JSONObject(), callback);
+    }
+
     void upsertApplication(FirebaseUser user, JSONObject application, Callback callback) {
         request(user, "POST", "/sailor/v1/mobile/applications/upsert", application, callback);
     }
