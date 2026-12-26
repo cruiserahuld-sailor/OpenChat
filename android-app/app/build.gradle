@@ -1,0 +1,73 @@
+plugins {
+    id 'com.android.application'
+    id 'com.google.gms.google-services' version '4.4.4' apply false
+}
+
+// Firebase configuration is supplied by the owner after creating a no-cost Spark project.
+// Keep CI builds possible before google-services.json is added.
+if (file('google-services.json').exists()) {
+    apply plugin: 'com.google.gms.google-services'
+}
+
+android {
+    namespace 'com.zeus.openchat'
+    compileSdk 35
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    // Empty by default: no backend is contacted until an HTTPS endpoint is deliberately configured.
+    def sailorApiBaseUrl = providers.gradleProperty('sailorApiBaseUrl').orElse('').get()
+    def escapedSailorApiBaseUrl = sailorApiBaseUrl.replace('\\', '\\\\').replace('"', '\\"')
+
+    defaultConfig {
+        applicationId 'com.zeus.openchat'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '0.1.0'
+        buildConfigField 'String', 'SAILOR_API_BASE_URL', '"' + escapedSailorApiBaseUrl + '"'
+    }
+
+    buildTypes {
+        debug {
+            versionNameSuffix '-debug'
+        }
+        release {
+            minifyEnabled false
+        }
+        // Sideload-only diagnostic variant: uses Play Integrity, but is signed with
+        // the persistent CI debug key so its certificate can be registered in Firebase.
+        // Do not distribute this as a production release.
+        playIntegrity {
+            initWith release
+            signingConfig signingConfigs.debug
+            matchingFallbacks = ['release']
+            versionNameSuffix '-appcheck'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation platform('com.google.firebase:firebase-bom:35.3.0')
+    implementation 'com.google.firebase:firebase-ai'
+    implementation 'com.google.firebase:firebase-auth'
+    implementation 'com.google.firebase:firebase-firestore'
+
+    // Keep attestation providers isolated by build variant.
+    debugImplementation 'com.google.firebase:firebase-appcheck-debug'
+    releaseImplementation 'com.google.firebase:firebase-appcheck-playintegrity'
+    playIntegrityImplementation 'com.google.firebase:firebase-appcheck-playintegrity'
+
+    implementation 'androidx.work:work-runtime:2.10.0'
+    implementation 'com.google.guava:guava:31.0.1-android'
+    implementation 'org.reactivestreams:reactive-streams:1.0.4'
+
+    testImplementation 'junit:junit:4.13.2'
+}

@@ -21,7 +21,9 @@ use Illuminate\Support\Facades\Route;
 */
 
 
-Route::middleware([])->group(function () {
+// The chatbot owner console and its management endpoints are private.
+// Public, token-addressed customer chat routes remain outside this group.
+Route::middleware(['dashboard.basic'])->group(function () {
 
     /**
      * Dashboard
@@ -33,7 +35,7 @@ Route::middleware([])->group(function () {
      * Chatbot Settings
      */
     Route::get('/app/{id}', [ChatbotSettingController::class, 'generalSettings'])->name('chatbot.settings');
-    Route::get('/app/{id}/delete', [ChatbotSettingController::class, 'deleteBot'])->name('chatbot.settings.delete');
+    Route::post('/app/{id}/delete', [ChatbotSettingController::class, 'deleteBot'])->name('chatbot.settings.delete');
     Route::post('/app/{id}', [ChatbotSettingController::class, 'generalSettingsUpdate'])->name('chatbot.settings.update');
     Route::get('/app/{id}/try-and-share', [ChatbotSettingController::class, 'themeSettings'])->name('chatbot.settings-theme');
     Route::get('/app/{id}/data', [ChatbotSettingController::class, 'dataSettings'])->name('chatbot.settings-data');
@@ -74,4 +76,4 @@ Route::middleware([])->group(function () {
 });
 
 Route::get('/chat/{token}', [ChatbotController::class, 'getChatView'])->name('chat')->withoutMiddleware([FrameGuard::class])->middleware([IframeMiddleware::class]);
-Route::post('/chat/{token}/send-message', [ChatbotController::class, 'sendMessage'])->name('sendMessage');
+Route::post('/chat/{token}/send-message', [ChatbotController::class, 'sendMessage'])->middleware('throttle:60,1')->name('sendMessage');

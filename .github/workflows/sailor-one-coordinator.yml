@@ -1,0 +1,106 @@
+name: Sailor One Bounded Task Executor
+
+on:
+  push:
+    branches:
+      - feat/secure-chatgpt-mcp
+    paths:
+      - 'automation/task-queue.json'
+      - '.github/workflows/sailor-one-coordinator.yml'
+  workflow_dispatch:
+  schedule:
+    - cron: "30 2 * * *" # 08:00 Asia/Kolkata after workflow is on the default branch
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sailor-one-bounded-executor-v2
+  cancel-in-progress: false
+
+jobs:
+  verify-next-safe-task:
+    name: Execute allowlisted queue-integrity task
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Validate selected task and execute fixed checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          git diff --check HEAD^ HEAD
+          node <<'NODE'
+          const fs = require('fs');
+          const q = JSON.parse(fs.readFileSync('automation/task-queue.json', 'utf8'));
+          if (q.schema_version !== 1 || q.project !== 'Sailor One') throw new Error('Unsupported queue schema');
+          if (q.policy.cost_ceiling_inr !== 0 || q.policy.allow_merge !== false ||
+              q.policy.allow_production_deploy !== false || q.policy.allow_paid_services !== false ||
+              q.policy.require_explicit_approval_for_external_actions !== true) {
+            throw new Error('Zero-cost or approval policy regression');
+          }
+          const task = q.tasks.find(t => t.id === 'SO-001');
+          if (!task || task.runner !== 'verify_queue_integrity') throw new Error('SO-001 has no approved fixed runner');
+          if (!Array.isArray(q.tasks) || q.tasks.length === 0) throw new Error('Empty task queue');
+          const ids = new Set();
+          for (const t of q.tasks) {
+            if (!t.id || ids.has(t.id)) throw new Error('Missing or duplicate task ID: ' + t.id);
+            ids.add(t.id);
+            if (!Number.isInteger(t.priority) || !t.status || !Array.isArray(t.depends_on) ||
+                !Array.isArray(t.acceptance) || (t.runner !== undefined && typeof t.runner !== 'string')) {
+              throw new Error('Malformed task record: ' + t.id);
+            }
+          }
+          for (const t of q.tasks) for (const dep of t.depends_on) {
+            if (!ids.has(dep)) throw new Error('Unknown dependency ' + dep + ' in ' + t.id);
+          }
+          const visiting = new Set(), visited = new Set();
+          function visit(id) {
+            if (visiting.has(id)) throw new Error('Dependency cycle detected at ' + id);
+            if (visited.has(id)) return;
+            visiting.add(id);
+            const task = q.tasks.find(t => t.id === id);
+            for (const dep of task.depends_on) visit(dep);
+            visiting.delete(id);
+            visited.add(id);
+          }
+          for (const id of ids) visit(id);
+          const allowed = new Set(q.execution?.allowed_runners || []);
+          if (!allowed.has(task.runner)) throw new Error('Runner is not in the execution allowlist');
+          if (q.execution?.max_parallel_tasks !== 1) throw new Error('Parallel execution must remain disabled');
+          const report = [
+            '# Sailor One — bounded task execution report',
+            '',
+            '- Task: ' + task.id + ' — ' + task.title,
+            '- Result: PASS',
+            '- Commit: ' + process.env.GITHUB_SHA,
+            '- Trigger: ' + process.env.GITHUB_EVENT_NAME,
+            '- Tasks validated: ' + q.tasks.length,
+            '- Dependency graph: acyclic',
+            '- Cost ceiling: INR 0',
+            '- Merge/deploy/paid-service permissions: disabled',
+            '',
+            '## Execution boundary',
+            '- Executed only fixed queue-integrity checks; task data was never interpreted as shell commands.',
+            '- No external messages, applications, merges, deployments, or paid services were invoked.'
+          ].join('\n');
+          fs.mkdirSync('coordinator-report', {recursive:true});
+          fs.writeFileSync('coordinator-report/summary.md', report);
+          fs.writeFileSync('coordinator-report/queue-validation.json', JSON.stringify({
+            result:'pass', task_count:q.tasks.length, dependency_graph:'acyclic',
+            allowed_runners:[...allowed], cost_ceiling_inr:0,
+            merge:false, production_deploy:false, paid_services:false
+          }, null, 2));
+          console.log('SO-001 passed: queue schema, dependency graph and safety policy.');
+          NODE
+
+      - name: Publish execution evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: sailor-one-task-execution-report
+          path: coordinator-report/
+          retention-days: 30

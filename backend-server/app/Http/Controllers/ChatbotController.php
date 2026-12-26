@@ -18,6 +18,7 @@ use App\Models\CodebaseDataSource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Cookie;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Ramsey\Uuid\Uuid;
@@ -135,16 +136,53 @@ class ChatbotController extends Controller
         // Find the chatbot by token
         $bot = Chatbot::where('token', $token)->firstOrFail();
 
-        // Get the question and history from the request
+        // Get the question and requested context.
         $question = $request->getMessage();
-        $history = $request->getHistory();
+        // Client-supplied transcripts are untrusted. Conversation context is restored only from the server-side store.
+        $history = [];
         $mode = $request->getMode();
         $initialPrompt = $bot->getPromptMessage();
 
-        // Remove null and empty values and empty arrays or objects from the history
-        $history = array_filter($history, function ($value) {
+        // MCP clients use a stable, secret-derived session key so context survives
+        // bridge restarts. Browser clients continue to use the chatbot session cookie.
+        $sessionId = $request->header('X-OpenChat-Session');
+        if (!is_string($sessionId) || !preg_match('/^[a-f0-9]{64}$/', $sessionId)) {
+            $sessionId = Cookie::get('chatbot_' . $bot->getId()->toString());
+        }
+        // Treat cookies as untrusted input too; only accept the opaque 256-bit format.
+        if (!is_string($sessionId) || !preg_match('/^[a-f0-9]{64}$/', $sessionId)) {
+            $sessionId = null;
+        }
+
+        // If a client has no local context (for example after an MCP bridge restart),
+        // restore only this chatbot's messages from this exact visitor session.
+        if (!is_null($sessionId)) {
+            $history = ChatHistory::where('chatbot_id', $bot->getId()->toString())
+                ->where('session_id', $sessionId)
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
+                ->limit(40)
+                ->get(['from', 'message'])
+                ->reverse()
+                ->values()
+                ->map(function (ChatHistory $entry) {
+                    if ($entry->from === 'user') {
+                        return 'Human: ' . $entry->message;
+                    }
+                    if ($entry->from === 'bot') {
+                        return 'Assistant: ' . $entry->message;
+                    }
+                    return null;
+                })
+                ->filter()
+                ->values()
+                ->all();
+        }
+
+        // Remove null and empty values and empty arrays or objects from the history.
+        $history = array_values(array_filter($history, function ($value) {
             return !is_null($value) && $value !== '' && $value !== [] && $value !== (object) [];
-        });
+        }));
 
         // Call the API to send the message to the chatbot with a timeout of 5 seconds
         $response = Http::timeout(200)->post("http://llm-server:3000/api/chat", [
@@ -165,24 +203,24 @@ class ChatbotController extends Controller
         $botResponse = new ChatbotResponse($response->json());
 
 
-        $sessionId = Cookie::get('chatbot_' . $bot->getId()->toString());
-
         if (!is_null($sessionId)) {
-            $history = new ChatHistory();
-            $history->setId(Uuid::uuid4());
-            $history->setChatbotId($bot->getId());
-            $history->setFromUser();
-            $history->setMessage($question);
-            $history->setSessionId($sessionId);
-            $history->save();
+            DB::transaction(function () use ($bot, $sessionId, $question, $botResponse) {
+                $userTurn = new ChatHistory();
+                $userTurn->setId(Uuid::uuid7());
+                $userTurn->setChatbotId($bot->getId());
+                $userTurn->setFromUser();
+                $userTurn->setMessage($question);
+                $userTurn->setSessionId($sessionId);
+                $userTurn->save();
 
-            $history = new ChatHistory();
-            $history->setId(Uuid::uuid4());
-            $history->setChatbotId($bot->getId());
-            $history->setFromBot();
-            $history->setMessage($botResponse->getBotReply());
-            $history->setSessionId($sessionId);
-            $history->save();
+                $botTurn = new ChatHistory();
+                $botTurn->setId(Uuid::uuid7());
+                $botTurn->setChatbotId($bot->getId());
+                $botTurn->setFromBot();
+                $botTurn->setMessage($botResponse->getBotReply());
+                $botTurn->setSessionId($sessionId);
+                $botTurn->save();
+            });
         }
 
 
@@ -204,15 +242,19 @@ class ChatbotController extends Controller
         // Find the chatbot by token
         $bot = Chatbot::where('token', $token)->firstOrFail();
 
-        // initiate a cookie if it doesn't exist
+        // Give each browser visitor a stable, opaque session ID. The widget sends
+        // it on its API requests so chat history is scoped to this bot + visitor.
         $cookieName = 'chatbot_' . $bot->getId()->toString();
-        if (!Cookie::has($cookieName)) {
-            $cookieValue = Str::random(20);
-            Cookie::queue($cookieName, $cookieValue, 60 * 24 * 365);
+        $sessionId = Cookie::get($cookieName);
+
+        if (!is_string($sessionId) || !preg_match('/^[a-f0-9]{64}$/', $sessionId)) {
+            $sessionId = bin2hex(random_bytes(32));
+            Cookie::queue($cookieName, $sessionId, 60 * 24 * 365);
         }
 
         return view('chat', [
             'bot' => $bot,
+            'sessionId' => $sessionId,
         ]);
     }
 

@@ -93,11 +93,11 @@
                                                 <!-- Start -->
                                                 <button
                                                     class="btn border-slate-200 hover:border-slate-300 text-indigo-500"
-                                                    onclick="fillPrompt('customer_support')">💁 Customer Support
+                                                    type="button" onclick="fillPrompt('customer_support')">💁 Customer Support
                                                 </button>
                                                 <button
                                                     class="btn border-slate-200 hover:border-slate-300 text-indigo-500"
-                                                    onclick="fillPrompt('search_engine')">🔍 Search Engine
+                                                    type="button" onclick="fillPrompt('search_engine')">🔍 Search Engine
                                                 </button>
 
                                                 <!-- End -->
@@ -106,11 +106,11 @@
                                                 <!-- Start -->
                                                 <button
                                                     class="btn border-slate-200 hover:border-slate-300 text-indigo-500"
-                                                    onclick="fillPrompt('teacher')">🧑‍🏫 Teacher
+                                                    type="button" onclick="fillPrompt('teacher')">🧑‍🏫 Teacher
                                                 </button>
                                                 <button
                                                     class="btn border-slate-200 hover:border-slate-300 text-indigo-500"
-                                                    onclick="fillPrompt('critical_thinker')">🤔 Critical thinker
+                                                    type="button" onclick="fillPrompt('critical_thinker')">🤔 Critical thinker
                                                 </button>
                                                 <!-- End -->
                                             </div>
@@ -118,11 +118,11 @@
                                                 <!-- Start -->
                                                 <button
                                                     class="btn border-slate-200 hover:border-slate-300 text-indigo-500"
-                                                    onclick="fillPrompt('software_engineer')">👨‍💻 Software Engineer
+                                                    type="button" onclick="fillPrompt('software_engineer')">👨‍💻 Software Engineer
                                                 </button>
                                                 <button
                                                     class="btn border-slate-200 hover:border-slate-300 text-indigo-500"
-                                                    onclick="fillPrompt('ghost_writer')">📚Ghost Writer
+                                                    type="button" onclick="fillPrompt('ghost_writer')">📚Ghost Writer
                                                 </button>
                                                 <!-- End -->
                                             </div>
@@ -132,13 +132,16 @@
 
                             </section>
 
-                            <!-- Password -->
+                            <!-- Destructive action: submitted separately with POST and CSRF protection -->
                             <section>
                                 <h3 class="text-xl leading-snug text-slate-800 font-bold mb-1">Delete the bot</h3>
                                 <div class="text-sm">Deleting the bot will delete all the data associated with it.</div>
                                 <div class="mt-5">
-                                    <a class="btn border-slate-200 shadow-sm text-indigo-500"
-                                       href="{{route('chatbot.settings.delete', ['id' =>$bot->getId()])}}">Delete</a>
+                                    <button class="btn border border-rose-300 shadow-sm text-rose-600"
+                                            type="submit" form="delete-bot-form"
+                                            onclick="return confirm('Delete this chatbot and its associated data? This cannot be undone.')">
+                                        Delete chatbot
+                                    </button>
                                 </div>
                             </section>
                         </div>
@@ -154,6 +157,9 @@
                             </div>
                         </footer>
 
+                    </form>
+                    <form id="delete-bot-form" action="{{route('chatbot.settings.delete', ['id' => $bot->getId()->toString()])}}" method="POST" class="hidden">
+                        @csrf
                     </form>
 
                 </div>
@@ -234,13 +240,11 @@ Ghost writing in markdown:
 `,
         };
 
-        console.log(prompt);
-
-
-
         function fillPrompt(content) {
-            event.preventDefault();
-            document.getElementsByClassName('promptMessage')[0].innerHTML = Prompts[content];
+            const promptField = document.getElementsByClassName('promptMessage')[0];
+            if (promptField && Object.prototype.hasOwnProperty.call(Prompts, content)) {
+                promptField.value = Prompts[content];
+            }
         }
 
     </script>

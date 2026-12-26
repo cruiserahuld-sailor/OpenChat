@@ -1,0 +1,103 @@
+name: Sailor One Android APK
+
+on:
+  push:
+    branches: [feat/secure-chatgpt-mcp]
+    paths:
+      - 'android-app/**'
+      - '.github/workflows/android-apk.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'android-app/**'
+      - '.github/workflows/android-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sailor-one-android-debug-signing
+  # Serialize builds to protect the shared debug-keystore cache, but queue
+  # the second build instead of cancelling a valid push/PR verification.
+  cancel-in-progress: false
+
+jobs:
+  build-debug-apk:
+    name: Build Sailor One Android APKs
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+
+      # Keep one stable debug signing key across builds so future APK updates
+      # can update the installed app without losing local SQLite data.
+      - name: Restore persistent debug signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: sailor-one-debug-keystore-v1
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build and test debug + Play Integrity sideload variants
+        working-directory: android-app
+        shell: bash
+        run: |
+          set +e
+          for attempt in 1 2 3 4 5; do
+            log_file="$(mktemp)"
+            gradle --no-daemon --max-workers=2 testDebugUnitTest assembleDebug assemblePlayIntegrity assembleRelease --stacktrace 2>&1 | tee "$log_file"
+            build_status=${PIPESTATUS[0]}
+
+            if [ "$build_status" -eq 0 ]; then
+              rm -f "$log_file"
+              exit 0
+            fi
+
+            if ! grep -Eqi 'HTTP (429|502|503)|status code (429|502|503)|Too Many Requests|Bad Gateway|Service Unavailable' "$log_file"; then
+              rm -f "$log_file"
+              exit "$build_status"
+            fi
+
+            rm -f "$log_file"
+            if [ "$attempt" -lt 5 ]; then
+              wait_seconds=$((attempt * 30))
+              echo "Maven repository temporarily throttled or unavailable. Retrying in ${wait_seconds}s (attempt $((attempt + 1))/5)."
+              sleep "$wait_seconds"
+            fi
+          done
+
+          echo "Build stopped after five attempts due to repeated Maven repository throttling or availability errors."
+          exit 1
+
+      - name: Upload installable debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: sailor-one-android-debug-apk
+          path: android-app/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload Play Integrity sideload test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: sailor-one-play-integrity-sideload-apk
+          path: android-app/app/build/outputs/apk/playIntegrity/app-playIntegrity.apk
+          if-no-files-found: error
+          retention-days: 30

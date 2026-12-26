@@ -1,0 +1,38 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Sailor One currently supports exactly one private pipeline snapshot per signed-in UID.
+    // Add future collections with their own narrow rules; do not broaden this to public access.
+    match /users/{userId}/private/snapshot {
+      allow read, delete: if request.auth != null
+        && request.auth.uid == userId;
+
+      allow create, update: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly([
+          'format_version',
+          'record_count',
+          'payload',
+          'updated_at'
+        ])
+        && request.resource.data.keys().hasAll([
+          'format_version',
+          'record_count',
+          'payload',
+          'updated_at'
+        ])
+        && request.resource.data.format_version == 1
+        && request.resource.data.record_count is int
+        && request.resource.data.record_count >= 0
+        && request.resource.data.record_count <= 5000
+        && request.resource.data.payload is string
+        && request.resource.data.payload.size() <= 716800
+        && request.resource.data.updated_at == request.time;
+    }
+
+    // Deny every other document until a specific least-privilege rule is added.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

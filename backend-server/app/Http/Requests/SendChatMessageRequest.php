@@ -11,8 +11,10 @@ class SendChatMessageRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'message' => 'required|string',
+            'message' => 'required|string|max:4000',
             'mode' => 'sometimes|string|in:assistant,pair_programmer',
+            'history' => 'sometimes|array|max:40',
+            'history.*' => 'string|max:10000',
         ];
     }
 
@@ -23,11 +25,11 @@ class SendChatMessageRequest extends FormRequest
 
     public function getHistory(): array
     {
-        return $this->get('history');
+        return array_values($this->input('history', []));
     }
 
     public function getMode(): string
     {
-        return $this->get('mode');
+        return $this->input('mode', 'assistant');
     }
 }

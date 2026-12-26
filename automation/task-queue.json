@@ -1,0 +1,595 @@
+{
+  "schema_version": 1,
+  "project": "Sailor One",
+  "policy": {
+    "cost_ceiling_inr": 0,
+    "allow_merge": false,
+    "allow_production_deploy": false,
+    "allow_paid_services": false,
+    "require_explicit_approval_for_external_actions": true
+  },
+  "tasks": [
+    {
+      "id": "SO-001",
+      "title": "Validate task queue, dependency graph and zero-cost guardrails",
+      "priority": 1,
+      "status": "done",
+      "depends_on": [],
+      "acceptance": [
+        "Queue schema and task records validate",
+        "All dependencies exist and the graph is acyclic",
+        "Zero-cost/no-merge/no-deploy policy remains enforced"
+      ],
+      "next_action": "Proceed to SO-004 security and original OpenChat regression review",
+      "runner": "verify_queue_integrity",
+      "execution_mode": "allowlisted_read_only",
+      "completed_at": "2026-12-25T11:43:57Z",
+      "evidence": {
+        "workflow_run_id": 51779738123,
+        "workflow_url": "https://github.com/cruiserahuld-sailor/OpenChat/actions/runs/51779738123",
+        "verified_commit": "1f87f65bf796fbf23440bde8d0d632601647be09",
+        "result": "success"
+      }
+    },
+    {
+      "id": "SO-002",
+      "title": "Validate Android app on a physical phone",
+      "priority": 1,
+      "status": "blocked_user_device_test",
+      "depends_on": [
+        "SO-001"
+      ],
+      "acceptance": [
+        "Install APK",
+        "Create/edit a temporary test opportunity (do not delete real records)",
+        "Restart persistence",
+        "Chat transcript survives close/reopen",
+        "Export local backup"
+      ],
+      "next_action": "Owner physical-device smoke test using docs/android-device-validation.md and the latest debug APK; preserve existing app data and report pass/fail IDs. No uninstall or storage clear if existing tracker data is present.",
+      "evidence": {
+        "test_plan": "docs/android-device-validation.md",
+        "test_plan_commit": "6b94cbbc52fe114718d0b42c0b54b1574d1f5c5a",
+        "status": "waiting_for_owner_device_validation",
+        "workflow_run_id": 51831416770,
+        "workflow_url": "https://github.com/cruiserahuld-sailor/OpenChat/actions/runs/51831416770",
+        "verified_commit": "bf3a956393b932b3a9c3480e81c1ade453f7553e",
+        "result": "success",
+        "artifacts": [
+          {
+            "name": "sailor-one-android-debug-apk",
+            "artifact_id": 17866281788,
+            "sha256": "94188743b9f3467db2c77bb8ea827a75f52a8ecf426ae322a192171b701dea6d",
+            "expires_at": "2027-01-24T18:50:11Z",
+            "extracted_apk": "sailor-one-current/debug/app-debug.apk"
+          },
+          {
+            "name": "sailor-one-play-integrity-sideload-apk",
+            "artifact_id": 17865064840,
+            "sha256": "3940cae9586673ba6194f7483e7836bceed60ed8c907a8662451b1990f5747e8",
+            "expires_at": "2027-01-24T18:50:13Z",
+            "extracted_apk": "sailor-one-current/play-integrity/app-playIntegrity.apk"
+          }
+        ]
+      }
+    },
+    {
+      "id": "SO-003",
+      "title": "Complete Firebase identity recovery and backup round trip",
+      "priority": 1,
+      "status": "blocked_console_and_device",
+      "depends_on": [
+        "SO-002"
+      ],
+      "acceptance": [
+        "Anonymous sign-in tested",
+        "Recovery limitation resolved or clearly documented",
+        "Firestore rules verified",
+        "Backup and restore round trip passes"
+      ],
+      "next_action": "Review account linking/recovery design and Firebase setup requirements"
+    },
+    {
+      "id": "SO-004",
+      "title": "Security and original OpenChat regression review",
+      "priority": 1,
+      "status": "in_progress",
+      "depends_on": [
+        "SO-001"
+      ],
+      "acceptance": [
+        "Review auth boundaries and secret exposure",
+        "Document plaintext SQLite and App Check limitations",
+        "Run original web workflow regression tests"
+      ],
+      "next_action": "Run backend feature/unit tests and exact-head CI for Gmail callback lease, browser cookie/session lifecycle, bounded logo lookup and scanner/Firebase/mail authorization; then continue reviewing all source-fetch and document-ingestion boundaries.",
+      "evidence": {
+        "review_commit": "606362576e5bf94360109a2d9ac45e00f63df6ae",
+        "mobile_auth_routes_commit": "79bfa83d12a35775e7d4728f92946116e8ad99e4",
+        "unauthenticated_route_tests_commit": "0f11c14ad85032f712fb33894d7b225fa60aa02a",
+        "backend_tests_run_id": 51780730718,
+        "backend_tests_result": "success: 27 tests, 97 assertions",
+        "remaining": "Review complete for route grouping, Firebase owner verification, execution-token middleware, Gmail owner binding and mail evidence/proposal data scope. The current single-owner model is explicit; do not enable additional Firebase UIDs without owner_uid partitioning and per-owner constraints. Newly added route authorization tests await backend CI. Gmail OAuth callback reconnect now shares the atomic sync/disconnect lease; regression test authored. Source review only, no Laravel test execution. Continue browser cookie/session transport and exact-head backend CI. Added browser chat-view cookie lifecycle tests for valid-cookie reuse and malformed-cookie regeneration (commit 95796bd). These tests are authored but not executed; live browser/iframe transport remains unverified. URL-fetch review found the legacy website-data-source logo lookup called a third-party endpoint without bounded timeout/redirect/response controls. The helper now validates host input, calls only the fixed logo host, disables redirects, verifies PNG content and caps response size (implementation commit 775581f; tests commit 181d649). Source-reviewed only; tests not executed. Logo response handling was tightened to read in bounded chunks and reject incomplete streams (commit ba55511). No tests or PHP lint executed.",
+        "android_backup_history_validation": {
+          "helper_commit": "0bdac9517a3b9b95be78f918c307011086b3ab9c",
+          "tests_commit": "0abeba9215bdfd0a75d19c2319504f8e3242b0c0",
+          "integration_commit": "32dfda1dcc0aaf946fff22a7e9072bf05ec9e603",
+          "unit_test_file": "android-app/app/src/test/java/com/zeus/openchat/BackupStatusValidatorTest.java",
+          "unit_test_cases": 15,
+          "coverage": [
+            "source host/scheme case and default-port canonicalization",
+            "fragment and known analytics parameter removal",
+            "preservation of distinct requisition paths and meaningful query identifiers",
+            "case-sensitive path preservation",
+            "safe handling of absent and malformed source references",
+            "oldest-first re-insertion to preserve equal-timestamp SQLite ID ordering"
+          ],
+          "local_smoke_result": "11/11 javac smoke scenarios passed for URL canonicalization and history insertion order. These are local pure-Java smoke checks, not Gradle/JUnit or full Android build.",
+          "outstanding": "Full Gradle/JUnit run, exact-head Android workflow, backup round-trip on device, and manual create/edit duplicate regression on device.",
+          "strict_schema": {
+            "validator_commit": "932484e575796f1999c96fa0d41b3dd351185b89",
+            "test_commit": "2f5f0d76940f463d2be61799a21276c40c58fad1",
+            "parser_commit": "a4943ee11725a8d823f38da7cbda074b7a773f7a",
+            "coverage": "Rejects missing from_status while accepting explicit JSON null for the baseline event."
+          },
+          "latest_test_file_sha": "505895c8ba351004d311b8c4c610b2b2200ae495",
+          "latest_helper_blob_sha": "dd2fb427879354a0451ba9c920821556a7a599ed",
+          "duplicate_detection_consistency_fix": {
+            "commit": "b054aece526bf2a1cdd6d51633cde4917b9e519a",
+            "change": "Manual create/edit duplicate checks now compare source URLs through the same conservative canonicalizer used by backup import, avoiding inconsistent duplicate decisions caused by tracking parameters or URL host/scheme casing."
+          },
+          "sqlite_foreign_key_enforcement": {
+            "commit": "7d5aa5af1b29c2fd2b0094d6a1154c8b635de46d",
+            "change": "LocalDb.onConfigure now enables SQLite foreign-key constraints on every opened connection, activating the declared opportunity_status_history -> opportunities ON DELETE CASCADE relationship."
+          },
+          "verification": "Static review only. No SQLite migration/foreign-key runtime test, Gradle/JUnit, exact-head Android workflow, or physical-device backup round-trip has been run."
+        },
+        "legacy_chat_transcript_trust_boundary": {
+          "finding": "The original public web-widget controller previously preferred non-empty client-supplied history over server history, contrary to the intended trust boundary.",
+          "fix_commit": "aed758ab846193409ac06226d8b69ae5856ca08b",
+          "regression_test_commit": "fd486d3e7d85d0b41ff1893624de1d21eb6ac219",
+          "regression_test": "backend-server/tests/Feature/ChatbotControllerConversationHistoryTest.php::test_public_widget_ignores_forged_client_history_and_restores_server_history",
+          "result": "Server-owned history remains authoritative. The public browser API caps ignored client history at 40 entries and 10,000 characters per entry. Two regression tests reject oversized arrays and entries. Additional hardening validates browser cookie session IDs and transactionally persists both sides of a turn; exact-head backend tests remain outstanding.",
+          "payload_limit_fix_commits": [
+            "db1226a065cadf88d568ddd0abb79229c9ef2978",
+            "bc8f5aad70059ce6544317c31ecf58b5bae9bea6"
+          ],
+          "payload_limit_tests": 2,
+          "current_test_methods": 5,
+          "session_and_persistence_hardening": {
+            "chatbot_controller_commit": "dc8d4750cd6ef825f9194bf3ca2c683a398ee413",
+            "message_controller_commit": "303b111eb7315f05639012d0e31c0dba1f7d84aa",
+            "changes": [
+              "Browser chat now validates the cookie fallback using the same exact 64-character lowercase hexadecimal session format as the explicit session header.",
+              "Browser-widget and public API chat turns now persist user and assistant rows in a single database transaction, preventing half-written turns."
+            ],
+            "verification": "Static source review only. Laravel feature tests and live browser/cookie behaviour have not been run on this head."
+          }
+        },
+        "route_boundary_review": {
+          "reviewed_commit": "8323d33e637f52d1460ca91c67d75981be89a7d1",
+          "result": "Static review found dashboard management grouped behind fail-closed dashboard.basic credentials; server execution APIs behind a 32+ character bearer-token middleware; mobile workspace APIs behind Firebase JWT verification and configured owner UID; public token-addressed chat endpoints remain rate-limited by the Laravel API limit (60/minute/IP).",
+          "caveat": "Static review only; no live deployment or dynamic abuse test."
+        },
+        "android_encrypted_chat_archive": {
+          "store_commit": "e513bfcd5f24a4249f678e32f3661d0744796aaf",
+          "activity_commit": "635ba070c4479831bf06b7c12fc30cdc3ab69920",
+          "send_state_commit": "699323c49d8a1470137cd9eb006e7eca0a9344c4",
+          "changes": [
+            "Encrypted archive decryption/JSON failures now surface as unavailable instead of silently returning an empty transcript.",
+            "Truncated archive is rejected.",
+            "Encrypted transcript writes use synchronous SharedPreferences commit and throw if commit fails.",
+            "Sending is blocked when existing history cannot be loaded or a save fails, preventing new transcript writes over an unreadable archive.",
+            "Send controls remain disabled after persistence failure."
+          ],
+          "verification": "Static source review only. Android Keystore and SharedPreferences runtime behaviour, Gradle/JUnit, exact-head CI, and physical-device recovery remain unverified.",
+          "keystore_missing_key_fix": {
+            "commit": "80197bf0dcf218197e4e7f9890cc3c6228efb96e",
+            "change": "Archive loading now requires the pre-existing Android Keystore alias and fails explicitly if it is absent; it no longer creates a replacement key while attempting to decrypt an existing archive."
+          },
+          "synchronous_request_failure_fix": {
+            "commit": "354e7c76b90b0cf1db70e0d3676482a7b137f498",
+            "change": "Synchronous exceptions thrown while constructing or starting a Gemini request now restore the user's text, remove the pending bubble, show a sanitized diagnostic, and re-enable retry only if chat persistence remains available."
+          }
+        },
+        "ai_provider_reliability": {
+          "android_fallback_commit": "690c4a93361e3063dd89acbffa933b696c83984b",
+          "change": "Android chat now attempts the authenticated Sailor One backend /mobile/ai/respond route when Gemini fails or throws synchronously. It uses the existing Firebase ID-token client; no provider API key is embedded in the APK. Successful backend responses are saved in the encrypted local transcript and identify the provider/model. If backend is unconfigured or unavailable, the message is restored to the composer and the failure is surfaced.",
+          "existing_backend_router": "FreeAiRouter already supports explicit free-confirmed Gemini, optional OpenAI-compatible endpoint and local Ollama, with persistent provider cooldown/usage state. All providers remain disabled unless explicitly configured; OpenAI-compatible endpoint is not assumed to be free.",
+          "verification": "Static review only. No Android compile/runtime test, no backend feature test, no live Firebase-owner auth/API request, and no provider failover integration test. Backend fallback requires a configured HTTPS API base URL, Firebase owner sign-in, server owner UID configuration, and at least one explicitly enabled free provider.",
+          "backend_router_tests": {
+            "commit": "5558e63691f41deaab14c04d01085af49686de86",
+            "tests": [
+              "Quota-exhausted Gemini provider enters persistent cooldown and router proceeds to the next explicitly free-confirmed provider; successful fallback and usage audit are asserted.",
+              "A provider configured as enabled but not free-confirmed is never called; router fails closed with HTTP 503."
+            ],
+            "verification": "Three test methods are present, including the new quota failover and unverified-provider fail-closed cases. A doubled global namespace separator found during static review was corrected in commit 49c64e6. Tests remain unexecuted pending backend CI.",
+            "syntax_review_commit": "49c64e65cc1314e9ffbc15012901335a2d10d7ae"
+          },
+          "android_gemini_unavailable_fix": {
+            "commits": [
+              "e94ba34c0de3bad7e25922724d4ea093c16c8de8",
+              "a62def19adbd9ee1f03f9f77b88332282cb160e5",
+              "c35b45f991ad3164c88ea7aa2c507a618028d075",
+              "78ce5e1cdb3eb8cf98c24de97601f646c4c3a29e"
+            ],
+            "issue_found": "Static review found an early return when model==null, which prevented the newly added backend fallback from running after Gemini initialisation failure.",
+            "fix": "Android now allows the authenticated backend route when Gemini is unavailable, the HTTPS backend is configured and a Firebase owner is signed in. The AI privacy disclosure now covers either provider. Provider selection logic is isolated in AiProviderPolicy.",
+            "regression_tests": "Five pure-Java JUnit tests cover the positive fallback case and fail-closed cases for available Gemini, missing backend URL and missing owner authentication. Tests authored, not run."
+          },
+          "model_default": {
+            "commit": "c9b7e30ec6e24d7c1244c194b1a721bdf782e971",
+            "change": "Updated backend Gemini default from gemini-2.5-flash to gemini-3.8-flash. Official Firebase AI Logic documentation currently lists gemini-3.8-flash as a supported stable model and says billing is not required; 2.5 Flash is on a deprecated/automatic-routing path.",
+            "verification": "Config-only change; not validated by a live Gemini request. Existing SAILOR_AI_GEMINI_MODEL environment override remains available."
+          },
+          "context_safety": {
+            "commits": [
+              "7615dd6fdef2bac5db6dba455135cbd81b88c718",
+              "c5648a0116617a52d2622f719a3a6b9ee6ec98f2",
+              "6d33522bb4e98fb2c0fbb69e5134c8c90a53e142",
+              "c5ba6c8a10e17d177971aadddcde31a95ddfbf0c",
+              "0b827f149ada2b7a20e1c2618bdc797a0df39d2e"
+            ],
+            "changes": [
+              "Only memory and recruitment records explicitly marked ai_context_allowed enter provider context.",
+              "Each stored memory payload is limited to 1,200 Unicode characters; recruitment notes and next_action fields are limited to 300 and 200 characters.",
+              "Optional context is bounded to a configurable 12,000-character default, keeping newest records first.",
+              "AI response and error payloads return Cache-Control: no-store."
+            ],
+            "regression_tests": "Added two feature tests: excluded records must not enter provider prompt; large opted-in pipeline context must remain under configured character cap. Tests authored and statically reviewed, not executed."
+          }
+        },
+        "mail_route_boundary_review": {
+          "reviewed_head": "6bf7a49db61d328cd18db27a76809c0c231a3dfc",
+          "reviewed_files": [
+            "backend-server/routes/api.php",
+            "backend-server/app/Http/Controllers/SailorMailController.php",
+            "backend-server/app/Http/Middleware/AuthenticateSailorExecution.php",
+            "backend-server/app/Http/Middleware/AuthenticateFirebaseOwner.php",
+            "backend-server/app/Http/Kernel.php",
+            "backend-server/app/Http/Controllers/SailorGmailOAuthController.php",
+            "backend-server/database/migrations/2026_12_26_000006_create_sailor_mail_evidence_tables.php"
+          ],
+          "findings": [
+            "Mobile mail evidence/proposal routes are grouped behind Firebase owner authentication and rate limiting.",
+            "Private mail evidence/proposal routes are grouped behind the server-only execution bearer token and rate limiting.",
+            "Firebase middleware validates RS256 signature against Google secure-token certificates, project audience/issuer, subject, issued/expiry/authentication times, then matches the subject against the configured single-owner UID.",
+            "Mail evidence and proposals use shared tables without owner_uid partition columns. This is single-owner-only and is not safe to expose as a multi-tenant API without a schema and query-scope migration.",
+            "Gmail OAuth state is hashed, expiring, one-use and bound to the configured owner UID; Gmail connection lookups use the middleware-provided owner UID."
+          ],
+          "regression_tests_added": [
+            "Missing/wrong execution bearer tokens cannot read or mutate private mail evidence/proposals.",
+            "Missing Firebase authentication and a valid token for a non-allowlisted UID cannot read or mutate mobile mail evidence/proposals.",
+            "The allowlisted Firebase owner can read and ingest mobile mail evidence."
+          ],
+          "commits": [
+            "54e2f062e8ed492b53e515b13a97ea34c6ca844e",
+            "6bf7a49db61d328cd18db27a76809c0c231a3dfc"
+          ],
+          "verification": "Source reviewed and tests authored; tests not executed. Exact-head pull_request and push workflow lookups returned zero runs."
+        },
+        "firebase_mail_authorization_review": {
+          "reviewed_head": "d34de7866b01fa96cb8cd47334b8074d7fb31ce1",
+          "changes": [
+            "Firebase ID-token verification now requires the nbf claim and rejects tokens whose not-before time is more than 60 seconds in the future.",
+            "Added a signed-token regression test for a future nbf claim.",
+            "Mobile Gmail evidence and ingestion now accept only the configured primary mailbox key; secondary/arbitrary mailbox namespaces are rejected.",
+            "Added regression coverage for unsupported mailbox keys and missing Firebase authentication on mobile mail evidence, proposal and OAuth status routes."
+          ],
+          "findings": [
+            "Firebase owner middleware checks RS256 signature, key ID, project audience and issuer, subject, iat, exp, auth_time and configured owner UID; the request owner UID is set from the verified token rather than client input.",
+            "Private server-to-server routes use a separate execution bearer token with a minimum 32-character configured secret and constant-time hash_equals comparison.",
+            "Mail evidence/proposals remain a single-operator data model, not multi-tenant isolation; do not expose this backend as a multi-user service.",
+            "Mobile and private mail routes share the same evidence tables; mailbox key is now constrained to primary, matching the single configured Gmail connection."
+          ],
+          "verification": "Source-reviewed. Tests authored but not executed. Exact-head pull_request workflow lookup returned zero runs for d34de7866b01fa96cb8cd47334b8074d7fb31ce1. No PHP/Laravel test runner available in the current working environment."
+        },
+        "scanner_ssrf_hardening": {
+          "reviewed_head": "5358bcf713bb7089095a1ca677b7315f121e846e",
+          "implementation_commit": "67f2f599233a5238ea4651c919260c175238aaa7",
+          "syntax_correction_commit": "caab1cbf5afc0171caf292949f5de97446af15c1",
+          "changes": [
+            "Initial official-source URLs now require credential-free HTTPS on the default port (443).",
+            "Discovered same-host links reject embedded URL credentials and non-default ports before any HTTP request.",
+            "Canonical JobPosting URLs pass through the same URL validation before being persisted."
+          ],
+          "regression_tests": [
+            "Reject non-default port on the initial source URL without issuing an HTTP request.",
+            "Reject credential-bearing and non-default-port discovered links.",
+            "Reject credential-bearing and non-default-port canonical posting URLs."
+          ],
+          "verification": "Changes and tests committed. Source re-fetched at latest head and reviewed. No PHPUnit execution or exact-head CI workflow/status record available yet."
+        },
+        "gmail_oauth_callback_lease": {
+          "controller_commit": "485281978c522811d52ff5dc235b15af7e791ae8",
+          "regression_test_commit": "ca300892ea4d99af8172a92a105fbd055825806b",
+          "changes": [
+            "OAuth callback now acquires the same atomic connection lease used by sync and disconnect before replacing an existing refresh token.",
+            "The callback releases only its own lease in finally; a concurrent sync/disconnect causes a safe 409 rather than racing token replacement.",
+            "Concurrent first-time callbacks fail closed under the unique owner_uid constraint rather than overwriting a connection.",
+            "OAuth start prunes expired one-use state rows to bound stale state accumulation."
+          ],
+          "verification": "Source-reviewed on PR head; regression test authored but not executed. Exact-head CI required."
+        },
+        "browser_cookie_lifecycle": {
+          "test_commit": "95796bde0133daba2b67c9c570251a9c2e6fb871",
+          "coverage": [
+            "A valid 64-character lowercase hexadecimal chatbot cookie is reused for the same chatbot.",
+            "A malformed cookie is replaced with a fresh opaque 256-bit session ID and queued for one-year persistence."
+          ],
+          "verification": "Regression tests authored and source-reviewed. No Laravel/PHPUnit execution or live browser/iframe cookie test yet."
+        },
+        "legacy_logo_lookup": {
+          "implementation_commit": "775581f32130b3e951548f157d5d6ef8ed7faaf5",
+          "test_commit": "181d649a3ac2818dbdc4808ba9bdd8182f65451b",
+          "changes": [
+            "Validates HTTPS website URLs, rejects credentials, IP literals, malformed hostnames and non-default ports before logo lookup.",
+            "Sends only the normalized hostname to the fixed logo provider; no user-supplied path or query is forwarded.",
+            "Adds request/connect timeouts, TLS verification, disabled redirects, PNG content-type/signature checks and a 1 MiB response cap.",
+            "Adds tests for unsafe URLs, provider target, PNG storage, oversized responses and redirect rejection.",
+            "Reads streamed responses in bounded chunks and rejects incomplete streams."
+          ],
+          "verification": "Implementation and tests source-reviewed, including bounded chunk reads. No PHPUnit execution, PHP lint, or exact-head CI run yet.",
+          "implementation_commits": [
+            "775581f32130b3e951548f157d5d6ef8ed7faaf5",
+            "4eaa9240465e9bbba8a46cf2bec8c77d9e11bc99",
+            "ba55511b96fc9d182bd0915516ed195e97ff1872"
+          ]
+        }
+      }
+    },
+    {
+      "id": "SO-005",
+      "title": "Connect Android chat to backend provider router",
+      "priority": 2,
+      "status": "implemented_waiting_runtime",
+      "depends_on": [
+        "SO-003",
+        "SO-004"
+      ],
+      "acceptance": [
+        "UID-scoped backend access",
+        "Provider secrets remain server-side",
+        "Failover tested",
+        "Memory survives provider changes"
+      ],
+      "next_action": "Static implementation now connects Android chat to the authenticated owner-only backend AI endpoint and routes Gemini failures (including Gemini initialisation failure) to the existing free-provider router. Runtime gate: configure HTTPS backend URL and Firebase owner auth; then validate with a configured, explicitly free-confirmed provider. CI/build and device test remain outstanding.",
+      "evidence": {
+        "android_integration_commits": [
+          "690c4a93361e3063dd89acbffa933b696c83984b",
+          "e94ba34c0de3bad7e25922724d4ea093c16c8de8",
+          "a62def19adbd9ee1f03f9f77b88332282cb160e5",
+          "c35b45f991ad3164c88ea7aa2c507a618028d075",
+          "78ce5e1cdb3eb8cf98c24de97601f646c4c3a29e"
+        ],
+        "provider_policy_tests": 5,
+        "verification": "Static source review only. Gradle/JUnit, backend Laravel tests, live Firebase owner auth, HTTPS backend request and physical-device behaviour are unverified.",
+        "backend_default_model_commit": "c9b7e30ec6e24d7c1244c194b1a721bdf782e971",
+        "context_safety_test_commit": "0b827f149ada2b7a20e1c2618bdc797a0df39d2e"
+      }
+    },
+    {
+      "id": "SO-006",
+      "title": "Implement official-source shipboard job discovery",
+      "priority": 2,
+      "status": "implemented_waiting_runtime",
+      "depends_on": [
+        "SO-004"
+      ],
+      "acceptance": [
+        "Official sources registry",
+        "Evidence URL and checked timestamp",
+        "Duplicate-safe upsert",
+        "Run history and failure states",
+        "Scheduled and manual scan"
+      ],
+      "next_action": "Owner decision: select an approved zero-cost backend runtime. Then configure the Laravel scheduler to invoke schedule:run every minute and verify real scan-run history before calling discovery live.",
+      "evidence": {
+        "verified_commit": "3adc6835f3ea36015f1c710cca5ebef1517e0eeb",
+        "backend_server_tests_run_id": 51826428755,
+        "backend_server_tests_result": "success: 50 tests, 248 assertions",
+        "backend_ci_push_run_id": 51826428977,
+        "backend_ci_pr_run_id": 51826435644,
+        "result": "Official source registry, allowlisted scanner, deduplicating upsert, scan-run history, manual command and Laravel daily schedule are implemented and CI-verified; not operational until an approved backend host runs the Laravel scheduler."
+      }
+    },
+    {
+      "id": "SO-007",
+      "title": "Implement Gmail read-only recruitment inbox",
+      "priority": 2,
+      "status": "in_progress",
+      "depends_on": [
+        "SO-004"
+      ],
+      "acceptance": [
+        "Read-only OAuth scope",
+        "Gmail message ID dedupe",
+        "Employer/application matching",
+        "Evidence-backed proposed updates",
+        "Resume bounded Gmail list pagination without advancing the history checkpoint until the final page succeeds"
+      ],
+      "next_action": "Run backend feature tests and backend CI against the latest branch head. Resolve failures. Then complete private Google OAuth configuration, approved HTTPS runtime and owner-consented live mailbox test; implement Gmail History API incremental sync after lifecycle tests.",
+      "evidence": {
+        "design_document": "docs/gmail-readonly-oauth-design.md",
+        "backend_commit": "3a58894639fecbe1fbb67b39282958f25ca37c4d",
+        "android_ui_commit": "74fb30344c8b2363410baa822fc552d4479b0962",
+        "validation": {
+          "backend_server_tests_run_id": 51829987920,
+          "result": "success",
+          "tests": 59,
+          "assertions": 309
+        },
+        "implemented": "Server-side owner-bound Gmail OAuth with one-use hashed state and encrypted refresh token; exact gmail.readonly scope; mailbox verification; token refresh/revocation handling; bounded primary-inbox recruitment metadata sync; duplicate-safe evidence; conservative employer/role matching; pending proposals only for unambiguous forward transitions; explicit approval/rejection; Android Email screen Connect/Status/Sync/Disconnect controls.",
+        "outstanding": "Private Google OAuth web-client settings; approved secure HTTPS backend runtime and migrations; owner consent; live mailbox end-to-end test; incremental Gmail History API pagination.",
+        "android_validation": {
+          "workflow_run_id": 51830095457,
+          "workflow_url": "https://github.com/cruiserahuld-sailor/OpenChat/actions/runs/51830095457",
+          "verified_commit": "cdbd02498738c2d5b180166d9a22a37e13966c49",
+          "result": "success",
+          "artifacts": [
+            {
+              "name": "sailor-one-android-debug-apk",
+              "artifact_id": 17865891561,
+              "expires_at": "2027-01-24T18:40:28Z"
+            },
+            {
+              "name": "sailor-one-play-integrity-sideload-apk",
+              "artifact_id": 17865697111,
+              "expires_at": "2027-01-24T18:40:30Z"
+            }
+          ]
+        },
+        "partial_sync_checkpoint_guard": {
+          "controller_commit": "5294c32a23defe719b9a97aedc61cdc615d4c0fc",
+          "regression_test_commit": "2d19749b21146054002cf2f5822f8150450e7757",
+          "changes": [
+            "Do not advance last_history_id or last_synced_at when any message metadata request fails.",
+            "Do not advance the checkpoint when Gmail returns nextPageToken; retry remains safe because evidence insertion is deduplicated.",
+            "Successful complete scans alone fetch and persist the latest Gmail historyId."
+          ],
+          "tests": [
+            "A failed metadata fetch preserves the previous checkpoint and last_synced_at.",
+            "A response with another results page preserves the checkpoint and does not request the profile checkpoint."
+          ],
+          "verification": "Tests authored and source-reviewed; not executed. Exact-head PR CI lookup returned zero workflow runs."
+        },
+        "pagination_resume": {
+          "controller_commit": "193ba9300e31375ce566bdf4cb1d6f9023e9adee",
+          "migration_commit": "3bd3df39c69a8ee8d1addd04ab248a230317ff3e",
+          "regression_test_commits": [
+            "382f878b4d731479e47c78ea1058d666fa142c70",
+            "1dc38aac546b04b95cd5dfb2204487d105474481"
+          ],
+          "changes": [
+            "Persist the Gmail nextPageToken in sailor_gmail_connections.pending_page_token after a page is fully processed.",
+            "Resume the next sync from the persisted token; only fetch and persist the Gmail historyId after the final page succeeds.",
+            "Keep the current page token on metadata failure so retries repeat the same page idempotently.",
+            "If Gmail rejects an expired continuation token with HTTP 400, clear only the continuation token and restart from page one on the next sync; retain the previous history checkpoint."
+          ],
+          "tests": [
+            "A first page stores its continuation token; the next sync sends that pageToken and only then advances historyId.",
+            "A failed message fetch on a resumed page preserves that page token and does not advance historyId.",
+            "An expired page token is cleared without changing the prior history checkpoint."
+          ],
+          "verification": "Controller, migration and three pagination regression tests are committed and source-reviewed. No PHP/Laravel test execution or exact-head CI run has been verified yet."
+        },
+        "sync_lease": {
+          "migration_commit": "1b9ea4297011d27bc104aa91de7c85484b876450",
+          "controller_commit": "90d229ccd54c71a06b3750bdadab00b8dac0add5",
+          "regression_test_commit": "0f855d4fc65ac59e0ae06fd430cace304c488b69",
+          "changes": [
+            "Adds an expiring 15-minute database lease so only one Gmail sync can advance a mailbox page cursor at a time.",
+            "A concurrent request receives HTTP 409 without making Google API calls.",
+            "The lease is released in a finally block on success, partial results, handled errors and thrown test exceptions; token matching prevents one worker from releasing another worker's lease."
+          ],
+          "verification": "Migration, controller and regression test are committed and source-reviewed. No PHP/Laravel test execution or exact-head CI run has been verified."
+        },
+        "mailbox_identity_guard": {
+          "controller_commit": "dcb93758713cfd3eb0a993435e984d77f69fe5fa",
+          "regression_test_commit": "648e2932df91e0d1fba9ec3723231bb9bd358496",
+          "changes": [
+            "OAuth reconnect rejects a different Gmail address rather than overwriting the mailbox identity and reusing the existing evidence/cursor namespace.",
+            "Disconnect retains a non-connected mailbox identity tombstone, clears the encrypted local refresh token and pending page token, and prevents disconnect while a sync lease is active.",
+            "The same mailbox can reconnect; switching accounts requires an explicit evidence migration rather than a silent account replacement."
+          ],
+          "verification": "Regression tests are committed and source-reviewed. Not executed; exact-head CI remains outstanding."
+        },
+        "oauth_revocation": {
+          "controller_commit": "7eeab7347ae4a8a7b8c65b27c9e834fcd1b3004b",
+          "retry_guard_commit": "64fc7257626a268db6799f35aae8f2edf8853943",
+          "regression_test_commits": [
+            "fbc9de0f1fd4009d5d68d4c66501ce4b64b659e2",
+            "eeb0c2cbb108b8f733424d6046a4ec946e2e91b0",
+            "cba38b450b5df97ed4b5db75e19ad177f0aad926",
+            "52f9219fe937936414bba998ce6c066b31ce377f"
+          ],
+          "changes": [
+            "Disconnect attempts Google OAuth token revocation through the official revoke endpoint.",
+            "On confirmed revocation, clears the encrypted local refresh token and marks the mailbox disconnected.",
+            "If Google is unavailable or revocation fails, local sync is disabled, the encrypted token is retained only in revocation_pending state, and the API returns HTTP 202 with an explicit retry/manual-revocation message.",
+            "Repeated disconnect retries revocation; OAuth reconnect is blocked while revocation_pending so the token cannot be overwritten before retry.",
+            "Added regression coverage proving OAuth reconnect cannot overwrite a refresh token while Google grant revocation remains pending.",
+            "Disconnect now atomically acquires the same expiring database lease as sync, preventing a new sync from starting between the lock check and OAuth revocation.",
+            "An unreadable encrypted refresh token is never treated as successfully revoked; the connection remains revocation_pending and local sync stays disabled."
+          ],
+          "verification": "Source-reviewed. Regression tests cover confirmed revocation, transient failure and retry, reconnect protection, atomic disconnect rejection while sync is active, and unreadable-token handling. Tests not executed; exact-head CI remains outstanding."
+        }
+      }
+    },
+    {
+      "id": "SO-008",
+      "title": "Implement approvals, daily command centre and notifications",
+      "priority": 3,
+      "status": "in_progress",
+      "depends_on": [
+        "SO-006",
+        "SO-007"
+      ],
+      "acceptance": [
+        "Pending approvals visible",
+        "Last/next run and logs visible",
+        "Daily digest",
+        "No auto-send or auto-submit"
+      ],
+      "next_action": "Run exact-head Android Gradle/JUnit and backend PHPUnit. If green, test approval queue, follow-up reminders and new-role digest on the owner's phone; complete daily command-centre run health and logs.",
+      "evidence": {
+        "initial_approval_queue": {
+          "backend_commit": "a8cd053b042579e1045dc328c57ed8b054839f49",
+          "api_commit": "ac93b57f641fe17b8e603d2e6bb3f24a46db3ead",
+          "android_ui_commit": "2a2bf513353b262e9e5617fd9cbcf77fa5218021",
+          "privacy_and_race_hardening_commit": "5b176d4fcd2631690383fb23725cc65eabfd9ec8",
+          "regression_test_commit": "dbea8cbe9cb7276812654e620edd4bf12b3e6f7f",
+          "changes": [
+            "Mobile approval queue now returns only pending action metadata and safe job summary; candidate profile, motivation, input and result are hidden from list responses.",
+            "Android app now offers an owner-reviewed approval queue with explicit confirmation to generate application-pack drafts and explicit rejection controls.",
+            "Application-pack approval remains draft-only; no email or application is submitted.",
+            "Action rejection now uses a row lock/transaction to prevent approval/rejection races.",
+            "Feature test covers safe job summary, hidden private input/result and rejection replay."
+          ],
+          "verification": "Source-reviewed across backend controller, API client, Android activity and feature test. No Gradle, PHP lint, PHPUnit or runtime execution yet."
+        },
+        "local_follow_up_notifications": {
+          "commit": "b9ffa2285d52a09e2618c99c7fa215ca72de336c",
+          "files": [
+            "android-app/app/src/main/java/com/zeus/openchat/FollowUpReminderWorker.java",
+            "android-app/app/src/main/java/com/zeus/openchat/SailorOneApp.java",
+            "android-app/app/src/main/java/com/zeus/openchat/MainActivity.java",
+            "android-app/app/src/main/AndroidManifest.xml"
+          ],
+          "changes": [
+            "Adds opt-in Android 13+ notification permission flow from Safety settings.",
+            "Schedules a unique daily WorkManager job independently of backend availability.",
+            "Reads only local SQLite follow-up dates and issues due/overdue reminders.",
+            "Deduplicates delivery by opportunity and due-date value.",
+            "Does not contact a server or upload employer/role details."
+          ],
+          "verification": "Source-reviewed after correcting the storage description to plaintext on-device SQLite and removing an unused import. Gradle/JUnit and physical-device permission/notification tests remain outstanding.",
+          "latest_commit": "d5d4aabdc102a8a6e84877076609362abf2d1af7"
+        },
+        "daily_digest": {
+          "commit": "3b58cc218f5163c8ed7376901578a69ec4918f1a",
+          "change": "Daily Android saved-feed sync now emits one notification when a later sync discovers new official-source job leads. First sync is silent to avoid a false new-jobs alert. Uses the same opt-in notification permission.",
+          "verification": "Source-reviewed only; no Gradle/JUnit, CI or device notification test."
+        }
+      }
+    }
+  ],
+  "execution": {
+    "mode": "bounded_allowlist",
+    "max_parallel_tasks": 1,
+    "retry_policy": "one workflow attempt per trigger; no automatic rerun of failures",
+    "allowed_runners": [
+      "verify_queue_integrity"
+    ],
+    "forbidden_actions": [
+      "arbitrary_shell_from_task_data",
+      "merge",
+      "production_deploy",
+      "paid_service_activation",
+      "external_email_send",
+      "job_application_submit"
+    ],
+    "evidence_retention_days": 30,
+    "note": "Backup merge now compares conservatively canonicalized source URLs (host/scheme case, default ports, fragments and known tracking parameters) while preserving requisition paths and meaningful query identifiers. Backup status history is reinserted oldest-first so SQLite's auto-increment IDs preserve the export's newest-first equal-timestamp tie-break order. Fifteen JUnit test methods are present in BackupStatusValidatorTest.java. Eleven local javac smoke scenarios passed for URL canonicalization and import ordering; not a Gradle/JUnit run. Latest exact-head push/PR workflow lookups and commit statuses return zero records; no workflow-dispatch tool is available. Backend feature tests, Gradle build and physical-device validation remain unverified. No merge, deployment or paid service activation. Public browser chat's ignored client transcript is now bounded to 40 entries and 10,000 characters per entry, with two regression tests. Backend tests remain unrun pending exact-head CI. The MCP workflow now also exposes workflow_dispatch with contents:read permissions, enabling manual validation. Backend browser chat now bounds ignored client history to 40 entries / 10,000 characters each, with two negative-path regression tests. These tests are not yet CI-verified. Backup validation now distinguishes a missing from_status property from an explicit null baseline. Android encrypted chat persistence now fails closed: unreadable/truncated archives are preserved, sending pauses, and failed writes are surfaced instead of silently continuing. These new Android changes are static-reviewed but not yet Gradle/JUnit or device-verified. Additional 26 Dec review: encrypted chat archive loading now refuses to generate a replacement Keystore key if its alias is missing; synchronous Gemini request-start exceptions restore the composer and retry state. Commits 80197bf and 354e7c7. Static review only; no Android runtime or exact-head CI verification. Additional database/identity review: manual Pipeline create/edit duplicate checks now share the conservative source-URL canonicalizer with backup import, preventing divergent dedupe decisions for equivalent tracked URLs. Commit b054aec. Static review only; Android DB integration tests and device validation remain outstanding. Additional 26 Dec backend review: browser cookie session fallback now accepts only the exact 64-character lowercase hexadecimal opaque ID format, and both legacy browser chat and public widget API persist user/assistant turns transactionally. Commits dc8d475 and 303b111. Static review only; exact-head Laravel CI and live cookie/session tests remain unverified. Additional 26 Dec SQLite integrity review: LocalDb now enables SQLite foreign-key enforcement on each configured connection, so the declared status-history foreign key and cascade semantics are active rather than inert schema metadata. Commit 7d5aa5a; runtime validation remains outstanding. 26 Dec AI reliability change: Android chat now falls back to the authenticated Sailor One backend router when Gemini fails or request startup throws. It uses Firebase ID-token auth and embeds no provider secret in the APK. Fallback remains dormant until HTTPS backend URL + owner auth are configured; all backend providers remain fail-closed unless explicitly enabled as free/no-billing. Commit 690c4a9. Static review only; integration tests remain outstanding. Additional AI routing coverage committed: backend tests now assert persistent Gemini quota cooldown + fallback to the next free-confirmed provider, and fail-closed behavior when only an unverified/paid provider is configured. Commit 5558e63. Tests are authored but unexecuted; no claim of CI success. Static review caught and corrected a doubled leading namespace separator in the new PHP RuntimeException catch clause (commit 49c64e6). Test methods are authored, not executed. Follow-up review found and fixed a Gemini-null early return that blocked backend fallback when Firebase AI failed to initialise. Android now permits backend-only dispatch when HTTPS URL + Firebase owner authentication are present; the consent copy explains both providers. Added AiProviderPolicy and five unit tests for the fail-closed selection matrix (commits e94ba34, a62def1, c35b45f, 78ce5e1). These tests are authored but not run. Model lifecycle review against current Firebase AI Logic documentation found backend default still pointed at gemini-2.5-flash, which is deprecated/automatically routed as of Dec 2026. Updated the default to supported gemini-3.8-flash (documented as no-billing) while preserving the explicit environment override. Commit c9b7e30; config change only, no live model request performed. AI backend review added explicit consent and size controls: only ai_context_allowed memory/application records enter provider context; oversized content is truncated and aggregate optional context is capped at 12,000 Unicode characters by default, retaining newest records first; AI responses and errors are no-store. Added two controller-context feature tests. Commits 7615dd6, c5648a0, 6d33522, c5ba6c8, 0b827f1. Tests remain unexecuted pending backend CI. Additional Gmail sync correctness review on 26 Dec: fixed checkpoint advancement on partial scans. The controller now preserves last_history_id and last_synced_at if any metadata fetch fails or Gmail reports another page; idempotent evidence inserts make retry safe. Added two feature tests for metadata-fetch failure and pagination. Commits 5294c32 and 2d19749. Tests are authored/static-reviewed only; exact-head CI lookup returned zero runs. Gmail pagination follow-through on 26 Dec: added durable pending_page_token migration and controller resume behaviour. A successful page saves nextPageToken; the next sync resumes there; only the final complete page advances last_history_id and clears the token. Failed pages retain their current token; an expired-token 400 clears only the continuation token so the next run safely restarts from page one. Added tests for page resume, failed-page retry and expired-token recovery. Commits 193ba93, 3bd3df3, 382f878, 1dc38ac. Tests authored/static-reviewed only; CI still required. Queue follow-up: resumable list pagination is now implemented; Gmail History API incremental change polling remains future work. Current validation gate is backend tests/CI on the latest branch head, followed by private owner-side live Gmail setup. Additional Gmail concurrency hardening: added an expiring 15-minute database sync lease, atomic acquisition, HTTP 409 for concurrent sync attempts, and token-checked finally release. Added regression coverage for concurrent rejection and lease release on success/failure. Commits 90d229c, 0f855d4, 1b9ea42. Source-reviewed only; exact-head CI has not run. Mailbox identity partitioning and safe reconnect cursor reset remain under review. Additional Gmail mailbox safety: OAuth callback now rejects account switching for the existing single-owner mailbox instead of silently reusing evidence and cursor state; disconnect retains the mailbox identity, clears the encrypted local refresh token and pending page cursor, and refuses to race an active sync. Added tests for account-switch rejection and disconnect lock safety. Commits dcb9375 and 648e293. Source-reviewed only; not executed. Switching mailboxes requires a separately designed evidence migration. Gmail OAuth disconnect hardening: disconnect now attempts Google's official revoke endpoint. Confirmed revocation clears the local encrypted refresh token; failed revocation disables local sync and retains the encrypted token only in revocation_pending so the owner can retry. Reconnect is blocked until pending revocation is resolved. Regression coverage added for success, transient failure and retry. Commits 5693eae, 64fc725, fbc9de0, eeb0c2c. Source-reviewed only; no PHPUnit/CI execution. Added regression coverage that prevents OAuth reconnect from overwriting the old refresh token while Google grant revocation is pending (commit cba38b4). Further Gmail lifecycle hardening: disconnect now atomically acquires the sync lease before calling Google's revoke endpoint, eliminating the check/acquire race. An unreadable encrypted refresh token is no longer misreported as revoked; local sync is disabled and revocation remains pending. Added regression coverage. Commits 7eeab73 and 52f9219. Source-reviewed only; no test/CI execution."
+  }
+}
