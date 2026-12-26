@@ -1155,7 +1155,6 @@ public final class MainActivity extends Activity {
                 if((formatVersion!=1&&formatVersion!=2)||items==null||items.length()>5000||(formatVersion==2&&historyItems==null)|| (historyItems!=null&&historyItems.length()>50000))
                     throw new IllegalArgumentException("Unsupported or invalid backup");
                 Set<String> backupIds=new HashSet<>();
-                String[] allowedHistoryStatuses={"Interested","Researching","Registered","Enquiry","Applied","Assessment","Interview","Offer","Joining","Hired","Rejected","Withdrawn"};
                 for(int i=0;i<items.length();i++){
                     JSONObject item=items.optJSONObject(i);
                     if(item==null||item.optString("company").trim().isEmpty()||item.optString("role").trim().isEmpty())
