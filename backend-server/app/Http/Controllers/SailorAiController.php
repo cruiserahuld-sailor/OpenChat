@@ -34,7 +34,7 @@ class SailorAiController extends Controller
             $encodedContent = json_encode($content, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
             if (!is_string($encodedContent)) {
                 $content = ['reference_status' => 'stored content could not be encoded'];
-            } elseif (strlen($encodedContent) > 1200) {
+            } elseif (mb_strlen($encodedContent) > 1200) {
                 $content = ['truncated_reference' => mb_substr($encodedContent, 0, 1100)];
             }
 
@@ -72,11 +72,11 @@ class SailorAiController extends Controller
         // context window or create unexpectedly large requests. Newest records stay first.
         $contextLimit = max(2000, (int) config('sailor_ai.context_char_limit', 12000));
         $contextJson = $this->encodeContext($memoryContext, $applicationContext);
-        while (strlen($contextJson) > $contextLimit && count($applicationContext) > 0) {
+        while (mb_strlen($contextJson) > $contextLimit && count($applicationContext) > 0) {
             array_pop($applicationContext);
             $contextJson = $this->encodeContext($memoryContext, $applicationContext);
         }
-        while (strlen($contextJson) > $contextLimit && count($memoryContext) > 0) {
+        while (mb_strlen($contextJson) > $contextLimit && count($memoryContext) > 0) {
             array_pop($memoryContext);
             $contextJson = $this->encodeContext($memoryContext, $applicationContext);
         }
