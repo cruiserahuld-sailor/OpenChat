@@ -289,7 +289,7 @@ class SailorGmailOAuthTest extends TestCase
         Http::assertNotSent(fn ($request) => str_contains($request->url(), '/profile'));
     }
 
-    public function test_sync_does_not_advance_checkpoint_when_another_results_page_exists(): void
+    public function test_sync_persists_and_resumes_gmail_page_token_before_advancing_checkpoint(): void
     {
         $this->connectedMailbox();
         Http::fakeSequence()
@@ -298,7 +298,43 @@ class SailorGmailOAuthTest extends TestCase
                 'messages' => [],
                 'nextPageToken' => 'next-page-token',
                 'resultSizeEstimate' => 51,
-            ], 200);
+            ], 200)
+            ->push(['access_token' => 'ephemeral-access-token'], 200)
+            ->push(['messages' => [], 'resultSizeEstimate' => 51], 200)
+            ->push(['emailAddress' => 'rahul@example.com', 'historyId' => 'final-history-id'], 200);
+
+        $controller = app(SailorGmailOAuthController::class);
+        $first = $controller->sync($this->ownerRequest());
+        $firstBody = json_decode($first->getContent(), true, 512, JSON_THROW_ON_ERROR);
+
+        $this->assertSame(200, $first->getStatusCode());
+        $this->assertTrue($firstBody['partial']);
+        $this->assertTrue($firstBody['next_page_available']);
+        $this->assertSame('next-page-token', DB::table('sailor_gmail_connections')->value('pending_page_token'));
+        $this->assertNull(DB::table('sailor_gmail_connections')->value('last_history_id'));
+        $this->assertNull(DB::table('sailor_gmail_connections')->value('last_synced_at'));
+
+        $second = $controller->sync($this->ownerRequest());
+        $secondBody = json_decode($second->getContent(), true, 512, JSON_THROW_ON_ERROR);
+
+        $this->assertSame(200, $second->getStatusCode());
+        $this->assertFalse($secondBody['partial']);
+        $this->assertFalse($secondBody['next_page_available']);
+        $this->assertSame('final-history-id', DB::table('sailor_gmail_connections')->value('last_history_id'));
+        $this->assertNull(DB::table('sailor_gmail_connections')->value('pending_page_token'));
+        $this->assertNotNull(DB::table('sailor_gmail_connections')->value('last_synced_at'));
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'pageToken=next-page-token'));
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/profile'));
+    }
+
+    public function test_sync_keeps_current_continuation_token_when_a_page_message_fails(): void
+    {
+        $this->connectedMailbox();
+        DB::table('sailor_gmail_connections')->update(['pending_page_token' => 'resume-this-page']);
+        Http::fakeSequence()
+            ->push(['access_token' => 'ephemeral-access-token'], 200)
+            ->push(['messages' => [['id' => 'message-failed']], 'resultSizeEstimate' => 1], 200)
+            ->push(['error' => 'temporary_failure'], 503);
 
         $response = app(SailorGmailOAuthController::class)->sync($this->ownerRequest());
         $body = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
@@ -306,8 +342,8 @@ class SailorGmailOAuthTest extends TestCase
         $this->assertSame(200, $response->getStatusCode());
         $this->assertTrue($body['partial']);
         $this->assertTrue($body['next_page_available']);
+        $this->assertSame('resume-this-page', DB::table('sailor_gmail_connections')->value('pending_page_token'));
         $this->assertNull(DB::table('sailor_gmail_connections')->value('last_history_id'));
-        $this->assertNull(DB::table('sailor_gmail_connections')->value('last_synced_at'));
         Http::assertNotSent(fn ($request) => str_contains($request->url(), '/profile'));
     }
 
