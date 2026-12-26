@@ -6,6 +6,11 @@ import java.util.Collections;
 import static org.junit.Assert.*;
 
 public final class BackupStatusValidatorTest {
+    @Test public void importsNewestFirstExportInOldestFirstInsertionOrder() {
+        assertEquals(Arrays.asList(3, 2, 1, 0), BackupStatusValidator.oldestFirstIndices(4));
+        assertTrue(BackupStatusValidator.oldestFirstIndices(0).isEmpty());
+    }
+
     @Test public void acceptsValidNewestFirstTransitionChain() {
         assertTrue(BackupStatusValidator.hasValidStatusChain("7", "Interview", Arrays.asList(
                 event("7", "Applied", "Interview", 300L),
