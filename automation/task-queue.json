@@ -102,7 +102,7 @@
         "Document plaintext SQLite and App Check limitations",
         "Run original web workflow regression tests"
       ],
-      "next_action": "Run backend feature tests and exact-head CI for the new mail-route authorization coverage; then review remaining Firebase/Gmail lifecycle and original OpenChat regression findings.",
+      "next_action": "Run backend feature tests and exact-head CI for the Firebase nbf and mobile mail-route authorization regression tests; then continue reviewing original OpenChat session isolation, Gmail lifecycle and remaining authorization surfaces.",
       "evidence": {
         "review_commit": "606362576e5bf94360109a2d9ac45e00f63df6ae",
         "mobile_auth_routes_commit": "79bfa83d12a35775e7d4728f92946116e8ad99e4",
@@ -267,6 +267,22 @@
             "6bf7a49db61d328cd18db27a76809c0c231a3dfc"
           ],
           "verification": "Source reviewed and tests authored; tests not executed. Exact-head pull_request and push workflow lookups returned zero runs."
+        },
+        "firebase_mail_authorization_review": {
+          "reviewed_head": "d34de7866b01fa96cb8cd47334b8074d7fb31ce1",
+          "changes": [
+            "Firebase ID-token verification now requires the nbf claim and rejects tokens whose not-before time is more than 60 seconds in the future.",
+            "Added a signed-token regression test for a future nbf claim.",
+            "Mobile Gmail evidence and ingestion now accept only the configured primary mailbox key; secondary/arbitrary mailbox namespaces are rejected.",
+            "Added regression coverage for unsupported mailbox keys and missing Firebase authentication on mobile mail evidence, proposal and OAuth status routes."
+          ],
+          "findings": [
+            "Firebase owner middleware checks RS256 signature, key ID, project audience and issuer, subject, iat, exp, auth_time and configured owner UID; the request owner UID is set from the verified token rather than client input.",
+            "Private server-to-server routes use a separate execution bearer token with a minimum 32-character configured secret and constant-time hash_equals comparison.",
+            "Mail evidence/proposals remain a single-operator data model, not multi-tenant isolation; do not expose this backend as a multi-user service.",
+            "Mobile and private mail routes share the same evidence tables; mailbox key is now constrained to primary, matching the single configured Gmail connection."
+          ],
+          "verification": "Source-reviewed. Tests authored but not executed. Exact-head pull_request workflow lookup returned zero runs for d34de7866b01fa96cb8cd47334b8074d7fb31ce1. No PHP/Laravel test runner available in the current working environment."
         }
       }
     },
