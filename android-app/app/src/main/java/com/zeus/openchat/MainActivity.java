@@ -1081,7 +1081,7 @@ public final class MainActivity extends Activity {
             String eventId=event.optString("opportunity_id","");
             String from=event.isNull("from_status")?null:event.optString("from_status","");
             events.add(new BackupStatusValidator.StatusEvent(eventId,from,
-                    event.optString("to_status",""),event.optLong("changed_at",0L)));
+                    event.optString("to_status",""),event.optLong("changed_at",0L),event.has("from_status")));
         }
         return BackupStatusValidator.hasValidStatusChain(backupId,expectedCurrent,events);
     }
