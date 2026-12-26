@@ -156,13 +156,13 @@ class SailorExecutionControllerTest extends TestCase
     public function test_rejecting_a_pending_action_is_atomic_and_cannot_be_replayed(): void
     {
         $headers = ['Authorization' => 'Bearer ' . $this->token];
-        $id = (string) \\Illuminate\\Support\\Str::uuid();
+        $id = (string) \Illuminate\\Support\\Str::uuid();
         DB::table('sailor_action_requests')->insert([
             'id' => $id,
             'action_type' => 'prepare_application_pack',
             'status' => 'pending_approval',
             'input' => json_encode([
-                'job_lead_id' => (string) \\Illuminate\\Support\\Str::uuid(),
+                'job_lead_id' => (string) \Illuminate\\Support\\Str::uuid(),
                 'candidate_profile' => 'Private candidate profile',
                 'relevant_experience' => 'Relevant experience details',
                 'motivation' => 'Motivation for the role',
