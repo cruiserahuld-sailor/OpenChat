@@ -531,7 +531,7 @@
         "Daily digest",
         "No auto-send or auto-submit"
       ],
-      "next_action": "Run Android Gradle/JUnit and backend PHPUnit against the exact head. If builds pass, perform device notification/approval-queue checks; then finish command-centre run history and daily digest.",
+      "next_action": "Run exact-head Android Gradle/JUnit and backend PHPUnit. If green, test approval queue, follow-up reminders and new-role digest on the owner's phone; complete daily command-centre run health and logs.",
       "evidence": {
         "initial_approval_queue": {
           "backend_commit": "a8cd053b042579e1045dc328c57ed8b054839f49",
@@ -565,6 +565,11 @@
           ],
           "verification": "Source-reviewed after correcting the storage description to plaintext on-device SQLite and removing an unused import. Gradle/JUnit and physical-device permission/notification tests remain outstanding.",
           "latest_commit": "d5d4aabdc102a8a6e84877076609362abf2d1af7"
+        },
+        "daily_digest": {
+          "commit": "3b58cc218f5163c8ed7376901578a69ec4918f1a",
+          "change": "Daily Android saved-feed sync now emits one notification when a later sync discovers new official-source job leads. First sync is silent to avoid a false new-jobs alert. Uses the same opt-in notification permission.",
+          "verification": "Source-reviewed only; no Gradle/JUnit, CI or device notification test."
         }
       }
     }
