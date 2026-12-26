@@ -218,7 +218,7 @@ public final class ChatActivity extends Activity {
                 runOnUiThread(()->{
                     if (isFinishing() || isDestroyed()) return;
                     bubble("SAILOR ONE",safeReply,false);
-                    send.setEnabled(true);
+                    send.setEnabled(chatMemoryAvailable);
                     send.setText("SEND");
                 });
             }
@@ -231,7 +231,7 @@ public final class ChatActivity extends Activity {
                     bubble("GEMINI CONNECTION DIAGNOSTIC",notice,false);
                     composer.setText(message);
                     composer.setSelection(composer.getText().length());
-                    send.setEnabled(true);
+                    send.setEnabled(chatMemoryAvailable);
                     send.setText("RETRY");
                 });
             }
