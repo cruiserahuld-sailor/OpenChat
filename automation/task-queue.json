@@ -102,14 +102,23 @@
         "Document plaintext SQLite and App Check limitations",
         "Run original web workflow regression tests"
       ],
-      "next_action": "Continue static/controller review of legacy public OpenChat chat routes and original web regressions; keep live Firebase, physical-device and dynamic browser checks explicitly open.",
+      "next_action": "Obtain Android CI on the current feature-branch head for the extracted backup-history validator and its JUnit regression tests; then continue static/controller review of legacy public OpenChat chat routes and original web regressions. Keep live Firebase, physical-device and dynamic browser checks explicitly open.",
       "evidence": {
         "review_commit": "606362576e5bf94360109a2d9ac45e00f63df6ae",
         "mobile_auth_routes_commit": "79bfa83d12a35775e7d4728f92946116e8ad99e4",
         "unauthenticated_route_tests_commit": "0f11c14ad85032f712fb33894d7b225fa60aa02a",
         "backend_tests_run_id": 51780730718,
         "backend_tests_result": "success: 27 tests, 97 assertions",
-        "remaining": "live Firebase project token flow, physical-device validation, full original OpenChat regression and route-level abuse review"
+        "remaining": "live Firebase project token flow, physical-device validation, full original OpenChat regression and route-level abuse review",
+        "android_backup_history_validation": {
+          "helper_commit": "e46a13643bfebda95c70d2e7b6f184797698c43d",
+          "integration_commit": "8323d33e637f52d1460ca91c67d75981be89a7d1",
+          "unit_test_file": "android-app/app/src/test/java/com/zeus/openchat/BackupStatusValidatorTest.java",
+          "unit_test_cases": 8,
+          "local_smoke_result": "9 javac smoke scenarios passed against the extracted pure Java validator; this is not a Gradle/JUnit run or full Android build.",
+          "current_head": "8323d33e637f52d1460ca91c67d75981be89a7d1",
+          "ci_status": "No push or pull_request workflow run and no commit check-runs are recorded for this exact head."
+        }
       }
     },
     {
@@ -235,6 +244,6 @@
       "job_application_submit"
     ],
     "evidence_retention_days": 30,
-    "note": "Current PR head bf3a956393b932b3a9c3480e81c1ade453f7553e: backend tests (59 tests, 309 assertions), Sailor One Backend CI, MCP bridge CI (8 tests) and Android APK CI all pass. Latest Android debug and Play Integrity sideload artifacts are uploaded and SHA-256 verified; physical-device validation remains owner-blocked. Gmail and official job scanner are not live until private OAuth/backend runtime setup and consent. No merge, deployment, or paid service activation."
+    "note": "Current PR head 8323d33e637f52d1460ca91c67d75981be89a7d1: backup status-chain validation is extracted into a pure Java helper with eight JUnit regression cases; nine local javac smoke scenarios passed. Exact-head GitHub Actions runs/check-runs are absent, so Android build and JUnit remain unverified. Physical-device validation remains owner-blocked. Gmail and official job scanner are not live until private OAuth/backend runtime setup and consent. No merge, deployment, or paid service activation."
   }
 }
