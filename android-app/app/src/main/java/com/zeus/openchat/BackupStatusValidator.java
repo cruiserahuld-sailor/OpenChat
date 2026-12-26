@@ -90,6 +90,13 @@ final class BackupStatusValidator {
         return kept.isEmpty() ? null : String.join("&", kept);
     }
 
+    /** Return array indices in oldest-first order for safe re-insertion into an auto-ID history table. */
+    static List<Integer> oldestFirstIndices(int count) {
+        List<Integer> indices = new ArrayList<>();
+        for (int i = count - 1; i >= 0; i--) indices.add(i);
+        return indices;
+    }
+
     /**
      * Export order is newest-first. Validate the transition chain in chronological
      * order and reject timestamps that move backwards. Equal timestamps are valid:
