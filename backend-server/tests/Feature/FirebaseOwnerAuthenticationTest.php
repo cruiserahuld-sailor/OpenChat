@@ -75,12 +75,22 @@ class FirebaseOwnerAuthenticationTest extends TestCase
         $this->getJson('/api/sailor/v1/mobile/memory')->assertUnauthorized();
         $this->getJson('/api/sailor/v1/mobile/applications')->assertUnauthorized();
         $this->getJson('/api/sailor/v1/mobile/ai/providers')->assertUnauthorized();
+        $this->getJson('/api/sailor/v1/mobile/mail/evidence')->assertUnauthorized();
+        $this->getJson('/api/sailor/v1/mobile/mail/proposals')->assertUnauthorized();
+        $this->getJson('/api/sailor/v1/mobile/mail/oauth/status')->assertUnauthorized();
 
         $this->postJson('/api/sailor/v1/mobile/ai/respond', ['prompt' => 'test'])
             ->assertUnauthorized();
         $this->postJson('/api/sailor/v1/mobile/memory/upsert', [])
             ->assertUnauthorized();
         $this->postJson('/api/sailor/v1/mobile/applications/upsert', [])
+            ->assertUnauthorized();
+        $this->postJson('/api/sailor/v1/mobile/mail/evidence', [
+            'external_message_id' => 'unauthorized-mobile-message',
+        ])->assertUnauthorized();
+        $this->postJson('/api/sailor/v1/mobile/mail/proposals/' . (string) \Illuminate\Support\Str::uuid() . '/approve')
+            ->assertUnauthorized();
+        $this->postJson('/api/sailor/v1/mobile/mail/proposals/' . (string) \Illuminate\Support\Str::uuid() . '/reject')
             ->assertUnauthorized();
     }
 
