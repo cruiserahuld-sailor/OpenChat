@@ -24,12 +24,11 @@ final class ChatMemoryStore {
 
     private ChatMemoryStore() {}
 
-    static JSONArray load(Context context) {
-        try {
+    static JSONArray load(Context context) throws Exception {
             String packedValue = prefs(context).getString(VALUE, null);
             if (packedValue == null) return new JSONArray();
             byte[] packed = Base64.decode(packedValue, Base64.NO_WRAP);
-            if (packed.length <= 12) return new JSONArray();
+            if (packed.length <= 12) throw new IllegalStateException("Encrypted chat archive is truncated.");
             byte[] iv = new byte[12];
             byte[] ciphertext = new byte[packed.length - 12];
             System.arraycopy(packed, 0, iv, 0, 12);
@@ -38,10 +37,6 @@ final class ChatMemoryStore {
             cipher.init(Cipher.DECRYPT_MODE, key(), new GCMParameterSpec(128, iv));
             String json = new String(cipher.doFinal(ciphertext), StandardCharsets.UTF_8);
             return new JSONArray(json);
-        } catch (Exception ignored) {
-            // Corrupt or unavailable local key: preserve app availability, start a fresh chat archive.
-            return new JSONArray();
-        }
     }
 
     static void save(Context context, JSONArray transcript) throws Exception {
@@ -52,7 +47,9 @@ final class ChatMemoryStore {
         byte[] packed = new byte[iv.length + ciphertext.length];
         System.arraycopy(iv, 0, packed, 0, iv.length);
         System.arraycopy(ciphertext, 0, packed, iv.length, ciphertext.length);
-        prefs(context).edit().putString(VALUE, Base64.encodeToString(packed, Base64.NO_WRAP)).apply();
+        boolean committed = prefs(context).edit()
+                .putString(VALUE, Base64.encodeToString(packed, Base64.NO_WRAP)).commit();
+        if (!committed) throw new IllegalStateException("Encrypted chat archive could not be committed.");
     }
 
     static void clear(Context context) {
