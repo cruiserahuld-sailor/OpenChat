@@ -1,10 +1,10 @@
 <?php
 
-namespace App\\Http;
+namespace App\Http;
 
-use GuzzleHttp\\Client;
+use GuzzleHttp\Client;
 use Throwable;
-use Illuminate\\Support\\Facades\\Storage;
+use Illuminate\Support\Facades\Storage;
 
 trait GetLogoFromUrlTrait
 {
@@ -39,7 +39,7 @@ trait GetLogoFromUrlTrait
 
         $domain = strtolower(rtrim((string) $parts['host'], '.'));
         if (filter_var($domain, FILTER_VALIDATE_IP)
-            || !preg_match('/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$/i', $domain)) {
+            || !preg_match('/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i', $domain)) {
             return null;
         }
 
@@ -63,7 +63,7 @@ trait GetLogoFromUrlTrait
 
             $body = $response->getBody();
             $logoBytes = $body->read(self::MAX_LOGO_BYTES + 1);
-            if (strlen($logoBytes) > self::MAX_LOGO_BYTES || !str_starts_with($logoBytes, "\\x89PNG\\r\\n\\x1a\\n")) {
+            if (strlen($logoBytes) > self::MAX_LOGO_BYTES || !str_starts_with($logoBytes, "\x89PNG\r\n\x1a\n")) {
                 return null;
             }
 
