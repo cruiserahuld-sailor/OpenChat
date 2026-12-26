@@ -347,6 +347,27 @@ class SailorGmailOAuthTest extends TestCase
         Http::assertNotSent(fn ($request) => str_contains($request->url(), '/profile'));
     }
 
+    public function test_expired_gmail_page_token_is_cleared_without_advancing_history_checkpoint(): void
+    {
+        $this->connectedMailbox();
+        DB::table('sailor_gmail_connections')->update([
+            'last_history_id' => 'prior-history-id',
+            'pending_page_token' => 'expired-page-token',
+        ]);
+        Http::fakeSequence()
+            ->push(['access_token' => 'ephemeral-access-token'], 200)
+            ->push(['error' => ['message' => 'Invalid page token']], 400);
+
+        $response = app(SailorGmailOAuthController::class)->sync($this->ownerRequest());
+        $body = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
+
+        $this->assertSame(409, $response->getStatusCode());
+        $this->assertStringContainsString('restart', mb_strtolower($body['message']));
+        $this->assertNull(DB::table('sailor_gmail_connections')->value('pending_page_token'));
+        $this->assertSame('prior-history-id', DB::table('sailor_gmail_connections')->value('last_history_id'));
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), '/profile'));
+    }
+
     public function test_invalid_refresh_token_requires_reconnection_without_advancing_sync(): void
     {
         $this->connectedMailbox();
