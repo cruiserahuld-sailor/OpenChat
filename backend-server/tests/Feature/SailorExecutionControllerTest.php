@@ -136,7 +136,9 @@ class SailorExecutionControllerTest extends TestCase
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.job.company', 'Example Cruise Line')
             ->assertJsonPath('data.0.job.role', 'Guest Services Associate')
-            ->assertJsonMissingPath('data.0.job.source_payload');
+            ->assertJsonMissingPath('data.0.job.source_payload')
+            ->assertJsonMissingPath('data.0.input')
+            ->assertJsonMissingPath('data.0.result');
 
         $response = $this->withHeaders($headers)->postJson('/api/sailor/v1/actions/' . $request['id'] . '/approve')
             ->assertOk()
@@ -149,6 +151,34 @@ class SailorExecutionControllerTest extends TestCase
 
         $this->withHeaders($headers)->postJson('/api/sailor/v1/actions/' . $request['id'] . '/approve')
             ->assertStatus(409);
+    }
+
+    public function test_rejecting_a_pending_action_is_atomic_and_cannot_be_replayed(): void
+    {
+        $headers = ['Authorization' => 'Bearer ' . $this->token];
+        $id = (string) \\Illuminate\\Support\\Str::uuid();
+        DB::table('sailor_action_requests')->insert([
+            'id' => $id,
+            'action_type' => 'prepare_application_pack',
+            'status' => 'pending_approval',
+            'input' => json_encode([
+                'job_lead_id' => (string) \\Illuminate\\Support\\Str::uuid(),
+                'candidate_profile' => 'Private candidate profile',
+                'relevant_experience' => 'Relevant experience details',
+                'motivation' => 'Motivation for the role',
+            ], JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->withHeaders($headers)->postJson('/api/sailor/v1/actions/' . $id . '/reject')
+            ->assertOk()
+            ->assertJsonPath('data.status', 'rejected');
+
+        $this->withHeaders($headers)->postJson('/api/sailor/v1/actions/' . $id . '/reject')
+            ->assertStatus(409);
+
+        $this->assertSame('rejected', DB::table('sailor_action_requests')->where('id', $id)->value('status'));
     }
 
     public function test_job_feed_exposes_integrity_flags_but_never_raw_untrusted_payload(): void
