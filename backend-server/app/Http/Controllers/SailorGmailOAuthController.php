@@ -195,6 +195,25 @@ class SailorGmailOAuthController extends Controller
             return $this->error('Stored Gmail permission is not read-only. Disconnect and reconnect safely.', 403);
         }
 
+        // Only one sync may advance this mailbox's durable page cursor at a time.
+        // The lease expires automatically if a worker dies before releasing it.
+        $syncLockToken = (string) Str::uuid();
+        $lockAcquired = DB::table('sailor_gmail_connections')
+            ->where('id', $connection->id)
+            ->where(function ($query) {
+                $query->whereNull('sync_lock_expires_at')
+                    ->orWhere('sync_lock_expires_at', '<=', now());
+            })
+            ->update([
+                'sync_lock_token' => $syncLockToken,
+                'sync_lock_expires_at' => now()->addMinutes(15),
+                'updated_at' => now(),
+            ]);
+
+        if ($lockAcquired !== 1) {
+            return $this->error('A Gmail sync is already in progress. Wait for it to finish before retrying.', 409);
+        }
+
         try {
             $refreshResponse = Http::asForm()->acceptJson()->timeout(10)->post(self::TOKEN_URL, [
                 'client_id' => (string) config('services.google_gmail.client_id', ''),
@@ -394,6 +413,15 @@ class SailorGmailOAuthController extends Controller
             }
             report($error);
             return $this->error('Gmail sync failed safely. Existing evidence and sync checkpoint were preserved.', 502);
+        } finally {
+            DB::table('sailor_gmail_connections')
+                ->where('id', $connection->id)
+                ->where('sync_lock_token', $syncLockToken)
+                ->update([
+                    'sync_lock_token' => null,
+                    'sync_lock_expires_at' => null,
+                    'updated_at' => now(),
+                ]);
         }
     }
 
