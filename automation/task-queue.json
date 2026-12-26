@@ -109,7 +109,7 @@
         "unauthenticated_route_tests_commit": "0f11c14ad85032f712fb33894d7b225fa60aa02a",
         "backend_tests_run_id": 51780730718,
         "backend_tests_result": "success: 27 tests, 97 assertions",
-        "remaining": "Review complete for route grouping, Firebase owner verification, execution-token middleware, Gmail owner binding and mail evidence/proposal data scope. The current single-owner model is explicit; do not enable additional Firebase UIDs without owner_uid partitioning and per-owner constraints. Newly added route authorization tests await backend CI. Gmail OAuth callback reconnect now shares the atomic sync/disconnect lease; regression test authored. Source review only, no Laravel test execution. Continue browser cookie/session transport and exact-head backend CI. Added browser chat-view cookie lifecycle tests for valid-cookie reuse and malformed-cookie regeneration (commit 95796bd). These tests are authored but not executed; live browser/iframe transport remains unverified. URL-fetch review found the legacy website-data-source logo lookup called a third-party endpoint without bounded timeout/redirect/response controls. The helper now validates host input, calls only the fixed logo host, disables redirects, verifies PNG content and caps response size (implementation commit 775581f; tests commit 181d649). Source-reviewed only; tests not executed.",
+        "remaining": "Review complete for route grouping, Firebase owner verification, execution-token middleware, Gmail owner binding and mail evidence/proposal data scope. The current single-owner model is explicit; do not enable additional Firebase UIDs without owner_uid partitioning and per-owner constraints. Newly added route authorization tests await backend CI. Gmail OAuth callback reconnect now shares the atomic sync/disconnect lease; regression test authored. Source review only, no Laravel test execution. Continue browser cookie/session transport and exact-head backend CI. Added browser chat-view cookie lifecycle tests for valid-cookie reuse and malformed-cookie regeneration (commit 95796bd). These tests are authored but not executed; live browser/iframe transport remains unverified. URL-fetch review found the legacy website-data-source logo lookup called a third-party endpoint without bounded timeout/redirect/response controls. The helper now validates host input, calls only the fixed logo host, disables redirects, verifies PNG content and caps response size (implementation commit 775581f; tests commit 181d649). Source-reviewed only; tests not executed. Logo response handling was tightened to read in bounded chunks and reject incomplete streams (commit ba55511). No tests or PHP lint executed.",
         "android_backup_history_validation": {
           "helper_commit": "0bdac9517a3b9b95be78f918c307011086b3ab9c",
           "tests_commit": "0abeba9215bdfd0a75d19c2319504f8e3242b0c0",
@@ -326,9 +326,15 @@
             "Validates HTTPS website URLs, rejects credentials, IP literals, malformed hostnames and non-default ports before logo lookup.",
             "Sends only the normalized hostname to the fixed logo provider; no user-supplied path or query is forwarded.",
             "Adds request/connect timeouts, TLS verification, disabled redirects, PNG content-type/signature checks and a 1 MiB response cap.",
-            "Adds tests for unsafe URLs, provider target, PNG storage, oversized responses and redirect rejection."
+            "Adds tests for unsafe URLs, provider target, PNG storage, oversized responses and redirect rejection.",
+            "Reads streamed responses in bounded chunks and rejects incomplete streams."
           ],
-          "verification": "Implementation and tests source-reviewed. No PHPUnit execution or exact-head CI run yet."
+          "verification": "Implementation and tests source-reviewed, including bounded chunk reads. No PHPUnit execution, PHP lint, or exact-head CI run yet.",
+          "implementation_commits": [
+            "775581f32130b3e951548f157d5d6ef8ed7faaf5",
+            "4eaa9240465e9bbba8a46cf2bec8c77d9e11bc99",
+            "ba55511b96fc9d182bd0915516ed195e97ff1872"
+          ]
         }
       }
     },
