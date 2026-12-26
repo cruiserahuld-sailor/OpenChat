@@ -64,6 +64,7 @@ class AuthenticateFirebaseOwner
         }
 
         $now = time();
+        $notBefore = filter_var($claims['nbf'] ?? null, FILTER_VALIDATE_INT);
         $issuedAt = filter_var($claims['iat'] ?? null, FILTER_VALIDATE_INT);
         $expiresAt = filter_var($claims['exp'] ?? null, FILTER_VALIDATE_INT);
         $authTime = filter_var($claims['auth_time'] ?? null, FILTER_VALIDATE_INT);
@@ -73,6 +74,8 @@ class AuthenticateFirebaseOwner
             || ($claims['iss'] ?? null) !== 'https://securetoken.google.com/' . $projectId
             || $subject === ''
             || strlen($subject) > 128
+            || $notBefore === false
+            || $notBefore > $now + 60
             || $issuedAt === false
             || $expiresAt === false
             || $authTime === false
