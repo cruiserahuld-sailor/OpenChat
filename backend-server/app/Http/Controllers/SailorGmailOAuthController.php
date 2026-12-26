@@ -140,16 +140,38 @@ class SailorGmailOAuthController extends Controller
                 return $this->error('Google returned an invalid mailbox identity.', 502);
             }
 
+            $existingConnection = DB::table('sailor_gmail_connections')
+                ->where('owner_uid', $stateRow->owner_uid)
+                ->first();
+
+            if ($existingConnection) {
+                $existingMailbox = strtolower(trim((string) $existingConnection->mailbox_email));
+                if (!hash_equals($existingMailbox, $email)) {
+                    return $this->error(
+                        'This Sailor One profile is already bound to a different Gmail mailbox. The mailbox must be migrated explicitly before switching accounts.',
+                        409
+                    );
+                }
+
+                if (
+                    !empty($existingConnection->sync_lock_token)
+                    && !empty($existingConnection->sync_lock_expires_at)
+                    && now()->lt($existingConnection->sync_lock_expires_at)
+                ) {
+                    return $this->error('A Gmail sync is in progress. Finish it before reconnecting.', 409);
+                }
+            }
+
             DB::table('sailor_gmail_connections')->updateOrInsert(
                 ['owner_uid' => $stateRow->owner_uid],
                 [
-                    'id' => (string) (DB::table('sailor_gmail_connections')->where('owner_uid', $stateRow->owner_uid)->value('id') ?: Str::uuid()),
+                    'id' => (string) ($existingConnection->id ?? Str::uuid()),
                     'mailbox_email' => $email,
                     'refresh_token_encrypted' => Crypt::encryptString($refreshToken),
                     'granted_scope' => self::SCOPE,
                     'connection_status' => 'connected',
                     'connected_at' => now(),
-                    'created_at' => now(),
+                    'created_at' => $existingConnection->created_at ?? now(),
                     'updated_at' => now(),
                 ]
             );
@@ -537,7 +559,30 @@ class SailorGmailOAuthController extends Controller
     public function disconnect(Request $request): JsonResponse
     {
         $ownerUid = (string) $request->attributes->get('sailor_owner_uid', '');
-        DB::table('sailor_gmail_connections')->where('owner_uid', $ownerUid)->delete();
+        $connection = DB::table('sailor_gmail_connections')->where('owner_uid', $ownerUid)->first();
+
+        if (!$connection) {
+            return response()->json(['disconnected' => true], 200, ['Cache-Control' => 'no-store']);
+        }
+
+        if (
+            !empty($connection->sync_lock_token)
+            && !empty($connection->sync_lock_expires_at)
+            && now()->lt($connection->sync_lock_expires_at)
+        ) {
+            return $this->error('A Gmail sync is in progress. Wait for it to finish before disconnecting.', 409);
+        }
+
+        // Retain the mailbox identity so a later OAuth flow cannot silently attach
+        // a different account to the same evidence and pagination history.
+        DB::table('sailor_gmail_connections')->where('id', $connection->id)->update([
+            'refresh_token_encrypted' => Crypt::encryptString(''),
+            'connection_status' => 'disconnected',
+            'pending_page_token' => null,
+            'sync_lock_token' => null,
+            'sync_lock_expires_at' => null,
+            'updated_at' => now(),
+        ]);
 
         return response()->json(['disconnected' => true], 200, ['Cache-Control' => 'no-store']);
     }
