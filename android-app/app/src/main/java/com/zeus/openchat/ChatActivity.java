@@ -207,9 +207,10 @@ public final class ChatActivity extends Activity {
         composer.setText("");
         final LinearLayout pendingBubble = bubble("YOU",message,true);
         send.setEnabled(false);send.setText("…");
-        Content prompt=new Content.Builder().addText(systemPrompt()+"\n\nRespond to this message: "+message).build();
-        ListenableFuture<GenerateContentResponse> future=model.generateContent(prompt);
-        Futures.addCallback(future,new FutureCallback<GenerateContentResponse>(){
+        try {
+            Content prompt=new Content.Builder().addText(systemPrompt()+"\n\nRespond to this message: "+message).build();
+            ListenableFuture<GenerateContentResponse> future=model.generateContent(prompt);
+            Futures.addCallback(future,new FutureCallback<GenerateContentResponse>(){
             @Override public void onSuccess(GenerateContentResponse response){
                 String reply=response.getText();if(reply==null||reply.trim().isEmpty())reply="I couldn't produce a reply. Please try again.";
                 final String safeReply = reply;
@@ -235,7 +236,18 @@ public final class ChatActivity extends Activity {
                     send.setText("RETRY");
                 });
             }
-        },MoreExecutors.directExecutor());
+            },MoreExecutors.directExecutor());
+        } catch (RuntimeException error) {
+            messages.removeView(pendingBubble);
+            composer.setText(message);
+            composer.setSelection(composer.getText().length());
+            bubble("MESSAGE NOT SENT",
+                    "Gemini could not start this request. The text has been returned to the composer and was not saved as a completed chat turn.",
+                    false);
+            bubble("GEMINI CONNECTION DIAGNOSTIC", diagnoseFailure(error), false);
+            send.setEnabled(chatMemoryAvailable);
+            send.setText("RETRY");
+        }
     }
 
     private void restoreTranscript() {
