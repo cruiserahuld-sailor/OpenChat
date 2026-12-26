@@ -101,6 +101,55 @@ class FirebaseOwnerWorkspaceTest extends TestCase
         $this->assertDatabaseCount('sailor_memory_events', 2);
     }
 
+    public function test_mobile_mail_evidence_and_proposal_routes_require_the_allowlisted_firebase_owner(): void
+    {
+        $proposalId = '00000000-0000-4000-8000-000000000001';
+
+        $this->getJson('/api/sailor/v1/mobile/mail/evidence')->assertUnauthorized();
+        $this->getJson('/api/sailor/v1/mobile/mail/proposals')->assertUnauthorized();
+        $this->postJson('/api/sailor/v1/mobile/mail/evidence', [
+            'external_message_id' => 'unauthorized-mobile-message',
+        ])->assertUnauthorized();
+        $this->postJson('/api/sailor/v1/mobile/mail/proposals/' . $proposalId . '/approve')->assertUnauthorized();
+        $this->postJson('/api/sailor/v1/mobile/mail/proposals/' . $proposalId . '/reject')->assertUnauthorized();
+
+        $this->authenticateAs('not-the-owner');
+        $this->getJson('/api/sailor/v1/mobile/mail/evidence')->assertUnauthorized();
+        $this->getJson('/api/sailor/v1/mobile/mail/proposals')->assertUnauthorized();
+        $this->postJson('/api/sailor/v1/mobile/mail/evidence', [
+            'external_message_id' => 'wrong-owner-mobile-message',
+        ])->assertUnauthorized();
+        $this->postJson('/api/sailor/v1/mobile/mail/proposals/' . $proposalId . '/approve')->assertUnauthorized();
+        $this->postJson('/api/sailor/v1/mobile/mail/proposals/' . $proposalId . '/reject')->assertUnauthorized();
+
+        $this->assertDatabaseCount('sailor_mail_evidence', 0);
+        $this->assertDatabaseCount('sailor_mail_proposals', 0);
+    }
+
+    public function test_allowlisted_firebase_owner_can_read_and_ingest_mobile_mail_evidence(): void
+    {
+        $this->authenticateAs('rahul-owner-uid');
+
+        $this->postJson('/api/sailor/v1/mobile/mail/evidence', [
+            'provider' => 'gmail',
+            'mailbox_key' => 'primary',
+            'external_message_id' => 'owner-mobile-message',
+            'sender' => 'recruitment@example.com',
+            'subject' => 'Application received',
+            'snippet' => 'Application acknowledgement received.',
+        ])->assertCreated()
+            ->assertJsonPath('created', true);
+
+        $this->getJson('/api/sailor/v1/mobile/mail/evidence')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.external_message_id', 'owner-mobile-message');
+
+        $this->getJson('/api/sailor/v1/mobile/mail/proposals')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+    }
+
     private function authenticateAs(string $uid): void
     {
         [$token, $certificate] = $this->signedToken($uid);
