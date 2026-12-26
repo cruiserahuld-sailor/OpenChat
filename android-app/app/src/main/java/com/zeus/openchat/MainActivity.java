@@ -1271,7 +1271,9 @@ public final class MainActivity extends Activity {
                     if(!backupId.isEmpty())restoredIds.put(backupId,restoredId);
                     int importedEvents=0;
                     if(historyItems!=null&&!backupId.isEmpty()){
-                        for(int h=0;h<historyItems.length();h++){
+                        // Export is newest-first, but SQLite assigns increasing IDs on insert.
+                        // Reinsert oldest-first so ORDER BY changed_at DESC,id DESC remains stable.
+                        for(int h:BackupStatusValidator.oldestFirstIndices(historyItems.length())){
                             JSONObject event=historyItems.optJSONObject(h);
                             if(event==null||!backupId.equals(event.optString("opportunity_id","")))continue;
                             ContentValues historyValue=new ContentValues();
