@@ -442,6 +442,99 @@ public final class MainActivity extends Activity {
         body.addView(btn("CHECK GMAIL CONNECTION",false,this::checkGmailConnection),new LinearLayout.LayoutParams(-1,dp(48)));
         body.addView(btn("SYNC RECENT RECRUITMENT EMAILS",false,this::syncGmail),new LinearLayout.LayoutParams(-1,dp(48)));
         body.addView(btn("DISCONNECT GMAIL",false,this::confirmDisconnectGmail),new LinearLayout.LayoutParams(-1,dp(48)));
+        body.addView(btn("OPEN ACTION APPROVAL QUEUE",true,this::actionApprovalQueue),new LinearLayout.LayoutParams(-1,dp(50)));
+    }
+
+    private void actionApprovalQueue() {
+        screen("Action approval queue");
+        card("OWNER CONTROL",
+                "Review requests before they execute. Approving an application pack creates a draft only; it never sends an email or submits an application.");
+        if (!new SailorApiClient().isConfigured()) {
+            card("BACKEND NOT CONFIGURED", "Your offline tracker remains available. Configure the approved HTTPS backend before using live approvals.");
+            return;
+        }
+        FirebaseUser user = gmailUser();
+        if (user == null) return;
+        LinearLayout target = body;
+        new SailorApiClient().getPendingActions(user, new SailorApiClient.Callback() {
+            @Override public void onSuccess(JSONObject response) {
+                if (body != target) return;
+                JSONArray rows = response.optJSONArray("data");
+                if (rows == null || rows.length() == 0) {
+                    card("NO PENDING ACTIONS", "There are no action requests waiting for your approval.");
+                    return;
+                }
+                card("PENDING REQUESTS", rows.length() + " action requests need your decision.");
+                for (int i = 0; i < rows.length(); i++) {
+                    JSONObject item = rows.optJSONObject(i);
+                    if (item == null) continue;
+                    String id = item.optString("id", "");
+                    String type = item.optString("action_type", "Unknown action");
+                    JSONObject job = item.optJSONObject("job");
+                    String employer = job == null ? "Opportunity unavailable" : job.optString("company", "Employer");
+                    String role = job == null ? "Role unavailable" : job.optString("role", "Role");
+                    String detail = "Action: " + type + "\\nOpportunity: " + employer + " · " + role
+                            + "\\nRequested: " + item.optString("created_at", "Date unavailable")
+                            + "\\nApproval generates a draft only. No external submission will occur.";
+                    card("REVIEW REQUEST", detail);
+                    if (id.matches("[a-fA-F0-9-]{36}")) {
+                        body.addView(btn("APPROVE · GENERATE DRAFT", true,
+                                () -> confirmApproveAction(user, id, target)), new LinearLayout.LayoutParams(-1, dp(46)));
+                        body.addView(btn("REJECT REQUEST", false,
+                                () -> confirmRejectAction(user, id, target)), new LinearLayout.LayoutParams(-1, dp(46)));
+                    }
+                }
+            }
+            @Override public void onError(String message) {
+                if (body == target) card("APPROVAL QUEUE UNAVAILABLE", message);
+            }
+        });
+    }
+
+    private void confirmApproveAction(FirebaseUser user, String actionId, LinearLayout target) {
+        new AlertDialog.Builder(this)
+                .setTitle("Generate this draft?")
+                .setMessage("This will generate an application-pack draft inside Sailor One only. It will not send an email, submit an application, or contact the employer.")
+                .setPositiveButton("GENERATE DRAFT", (dialog, which) ->
+                        new SailorApiClient().approveAction(user, actionId, new SailorApiClient.Callback() {
+                            @Override public void onSuccess(JSONObject response) {
+                                if (body != target) return;
+                                JSONObject result = response.optJSONObject("result");
+                                if (result == null) {
+                                    card("ACTION COMPLETED", "The action was processed, but no draft was returned.");
+                                    return;
+                                }
+                                card("DRAFT GENERATED · NOT SUBMITTED",
+                                        result.optString("company", "Employer") + " · " + result.optString("role", "Role")
+                                                + "\\n\\n" + result.optString("cover_letter_draft", "Draft unavailable")
+                                                + "\\n\\n" + result.optString("next_step", "Review before any external use."));
+                                toast("Draft generated inside Sailor One. Nothing was submitted.");
+                            }
+                            @Override public void onError(String message) {
+                                if (body == target) toast("Draft was not generated: " + message);
+                            }
+                        }))
+                .setNegativeButton("CANCEL", null)
+                .show();
+    }
+
+    private void confirmRejectAction(FirebaseUser user, String actionId, LinearLayout target) {
+        new AlertDialog.Builder(this)
+                .setTitle("Reject this request?")
+                .setMessage("The action request will be marked rejected. No application data will be submitted.")
+                .setPositiveButton("REJECT", (dialog, which) ->
+                        new SailorApiClient().rejectAction(user, actionId, new SailorApiClient.Callback() {
+                            @Override public void onSuccess(JSONObject response) {
+                                if (body != target) return;
+                                toast("Action request rejected.");
+                                actionApprovalQueue();
+                            }
+                            @Override public void onError(String message) {
+                                if (body == target) toast("Request was not rejected: " + message);
+                            }
+                        }))
+                .setNegativeButton("CANCEL", null)
+                .show();
     }
     private FirebaseUser gmailUser() {
         if (FirebaseApp.getApps(this).isEmpty()) {
