@@ -3,6 +3,12 @@ package com.zeus.openchat;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Locale;
 
 /** Pure validation for the status-history portion of local JSON backups. */
 final class BackupStatusValidator {
@@ -16,11 +22,62 @@ final class BackupStatusValidator {
         return value != null && ALLOWED.contains(value);
     }
 
-    /** Compare source URLs without conflating distinct requisitions at one employer. */
+    /**
+     * Compare source URLs conservatively. Canonicalises scheme/host casing, default
+     * ports, dot segments and fragments, and removes known analytics parameters.
+     * It deliberately preserves the path, meaningful query parameters and their
+     * order because these can identify distinct requisitions on the same portal.
+     */
     static boolean sameOpportunitySource(String left, String right) {
-        String a = left == null ? "" : left.trim();
-        String b = right == null ? "" : right.trim();
-        return a.equals(b);
+        return normalizeOpportunitySource(left).equals(normalizeOpportunitySource(right));
+    }
+
+    static String normalizeOpportunitySource(String value) {
+        if (value == null || value.trim().isEmpty()) return "";
+        String raw = value.trim();
+        try {
+            URI uri = new URI(raw).normalize();
+            String scheme = uri.getScheme();
+            String host = uri.getHost();
+            if (scheme == null || host == null || uri.isOpaque()) return raw;
+            scheme = scheme.toLowerCase(Locale.ROOT);
+            host = host.toLowerCase(Locale.ROOT);
+            int port = uri.getPort();
+            if ((scheme.equals("http") && port == 80)
+                    || (scheme.equals("https") && port == 443)) port = -1;
+
+            String query = withoutTrackingParameters(uri.getRawQuery());
+            URI canonical = new URI(scheme, uri.getRawUserInfo(), host, port,
+                    uri.getRawPath(), query, null);
+            return canonical.toASCIIString();
+        } catch (URISyntaxException | IllegalArgumentException ex) {
+            // Invalid or non-HTTP source values are compared exactly after trimming;
+            // never guess that two malformed references identify the same vacancy.
+            return raw;
+        }
+    }
+
+    private static String withoutTrackingParameters(String rawQuery) {
+        if (rawQuery == null || rawQuery.isEmpty()) return rawQuery;
+        List<String> kept = new ArrayList<>();
+        for (String part : rawQuery.split("&", -1)) {
+            String rawName = part.contains("=") ? part.substring(0, part.indexOf('=')) : part;
+            String name;
+            try {
+                name = URLDecoder.decode(rawName, StandardCharsets.UTF_8.name()).toLowerCase(Locale.ROOT);
+            } catch (Exception ex) {
+                kept.add(part);
+                continue;
+            }
+            if (name.startsWith("utm_") || name.equals("gclid") || name.equals("dclid")
+                    || name.equals("fbclid") || name.equals("msclkid") || name.equals("mc_cid")
+                    || name.equals("mc_eid") || name.equals("_ga") || name.equals("_gl")
+                    || name.equals("mkt_tok") || name.equals("_hsenc") || name.equals("_hsmi")) {
+                continue;
+            }
+            kept.add(part);
+        }
+        return kept.isEmpty() ? null : String.join("&", kept);
     }
 
     /**
