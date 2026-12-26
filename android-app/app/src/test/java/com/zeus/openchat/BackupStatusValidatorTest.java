@@ -64,6 +64,13 @@ public final class BackupStatusValidatorTest {
                 event("7", null, "Applied", 100L))));
     }
 
+    @Test public void matchesOnlyTheSameNormalizedSourceUrl() {
+        assertTrue(BackupStatusValidator.sameOpportunitySource(" https://jobs.example/role/1 ", "https://jobs.example/role/1"));
+        assertTrue(BackupStatusValidator.sameOpportunitySource(null, ""));
+        assertFalse(BackupStatusValidator.sameOpportunitySource("https://jobs.example/role/1", "https://jobs.example/role/2"));
+        assertFalse(BackupStatusValidator.sameOpportunitySource("", "https://jobs.example/role/1"));
+    }
+
     private static BackupStatusValidator.StatusEvent event(
             String id, String from, String to, long changedAt) {
         return new BackupStatusValidator.StatusEvent(id, from, to, changedAt);
