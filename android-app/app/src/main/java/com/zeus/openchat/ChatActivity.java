@@ -193,8 +193,10 @@ public final class ChatActivity extends Activity {
             Toast.makeText(this,"Chat history is unavailable. Sending is paused to protect the existing encrypted archive.",Toast.LENGTH_LONG).show();
             return;
         }
-        if(model==null && (apiClient==null || !apiClient.isConfigured()
-                || FirebaseAuth.getInstance().getCurrentUser()==null)){
+        boolean backendReady = AiProviderPolicy.shouldUseBackendWhenGeminiUnavailable(
+                model==null, apiClient!=null && apiClient.isConfigured(),
+                FirebaseAuth.getInstance().getCurrentUser()!=null);
+        if(model==null && !backendReady){
             Toast.makeText(this,"No AI provider is available. Configure Gemini or sign in and configure the secure backend. Your message remains on this phone.",Toast.LENGTH_LONG).show();
             return;
         }
@@ -216,7 +218,15 @@ public final class ChatActivity extends Activity {
         final LinearLayout pendingBubble = bubble("YOU",message,true);
         send.setEnabled(false);send.setText("…");
         if(model==null){
-            tryBackendFallback(message,pendingBubble,"Gemini is not initialised; using the configured backend provider.");
+            if(backendReady){
+                tryBackendFallback(message,pendingBubble,"Gemini is not initialised; using the configured backend provider.");
+            } else {
+                messages.removeView(pendingBubble);
+                composer.setText(message);
+                composer.setSelection(composer.getText().length());
+                send.setEnabled(chatMemoryAvailable);
+                send.setText("RETRY");
+            }
             return;
         }
         try {
