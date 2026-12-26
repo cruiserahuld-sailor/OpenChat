@@ -557,11 +557,11 @@
             "android-app/app/src/main/AndroidManifest.xml"
           ],
           "changes": [
-            "Adds an opt-in Android 13+ POST_NOTIFICATIONS permission flow from Safety settings.",
+            "Adds opt-in Android 13+ notification permission flow from Safety settings.",
             "Schedules a unique daily WorkManager job independently of backend availability.",
-            "Reads only local SQLite opportunity follow-up dates and issues due/overdue reminders.",
-            "Deduplicates notification delivery by opportunity and due-date value.",
-            "Does not contact a server or upload company/role details."
+            "Reads only local SQLite follow-up dates and issues due/overdue reminders.",
+            "Deduplicates delivery by opportunity and due-date value.",
+            "Does not contact a server or upload employer/role details."
           ],
           "verification": "Source-reviewed only. Gradle/JUnit and physical-device notification tests remain outstanding."
         }
