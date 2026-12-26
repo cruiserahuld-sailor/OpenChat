@@ -520,7 +520,7 @@
       "id": "SO-008",
       "title": "Implement approvals, daily command centre and notifications",
       "priority": 3,
-      "status": "pending",
+      "status": "in_progress",
       "depends_on": [
         "SO-006",
         "SO-007"
@@ -531,7 +531,24 @@
         "Daily digest",
         "No auto-send or auto-submit"
       ],
-      "next_action": "Define approval and automation run schemas"
+      "next_action": "Build and test the Android approval queue against the authenticated mobile API; then add daily command-centre scan health, reminders and notification controls.",
+      "evidence": {
+        "initial_approval_queue": {
+          "backend_commit": "a8cd053b042579e1045dc328c57ed8b054839f49",
+          "api_commit": "ac93b57f641fe17b8e603d2e6bb3f24a46db3ead",
+          "android_ui_commit": "2a2bf513353b262e9e5617fd9cbcf77fa5218021",
+          "privacy_and_race_hardening_commit": "5b176d4fcd2631690383fb23725cc65eabfd9ec8",
+          "regression_test_commit": "dbea8cbe9cb7276812654e620edd4bf12b3e6f7f",
+          "changes": [
+            "Mobile approval queue now returns only pending action metadata and safe job summary; candidate profile, motivation, input and result are hidden from list responses.",
+            "Android app now offers an owner-reviewed approval queue with explicit confirmation to generate application-pack drafts and explicit rejection controls.",
+            "Application-pack approval remains draft-only; no email or application is submitted.",
+            "Action rejection now uses a row lock/transaction to prevent approval/rejection races.",
+            "Feature test covers safe job summary, hidden private input/result and rejection replay."
+          ],
+          "verification": "Source-reviewed across backend controller, API client, Android activity and feature test. No Gradle, PHP lint, PHPUnit or runtime execution yet."
+        }
+      }
     }
   ],
   "execution": {
