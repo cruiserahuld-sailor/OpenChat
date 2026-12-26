@@ -102,14 +102,14 @@
         "Document plaintext SQLite and App Check limitations",
         "Run original web workflow regression tests"
       ],
-      "next_action": "Run backend feature tests and exact-head CI for Gmail callback lease, browser cookie/session lifecycle and scanner/Firebase/mail authorization changes; then review URL-fetch boundaries in remaining discovery and connector paths.",
+      "next_action": "Run backend feature/unit tests and exact-head CI for Gmail callback lease, browser cookie/session lifecycle, bounded logo lookup and scanner/Firebase/mail authorization; then continue reviewing all source-fetch and document-ingestion boundaries.",
       "evidence": {
         "review_commit": "606362576e5bf94360109a2d9ac45e00f63df6ae",
         "mobile_auth_routes_commit": "79bfa83d12a35775e7d4728f92946116e8ad99e4",
         "unauthenticated_route_tests_commit": "0f11c14ad85032f712fb33894d7b225fa60aa02a",
         "backend_tests_run_id": 51780730718,
         "backend_tests_result": "success: 27 tests, 97 assertions",
-        "remaining": "Review complete for route grouping, Firebase owner verification, execution-token middleware, Gmail owner binding and mail evidence/proposal data scope. The current single-owner model is explicit; do not enable additional Firebase UIDs without owner_uid partitioning and per-owner constraints. Newly added route authorization tests await backend CI. Gmail OAuth callback reconnect now shares the atomic sync/disconnect lease; regression test authored. Source review only, no Laravel test execution. Continue browser cookie/session transport and exact-head backend CI. Added browser chat-view cookie lifecycle tests for valid-cookie reuse and malformed-cookie regeneration (commit 95796bd). These tests are authored but not executed; live browser/iframe transport remains unverified.",
+        "remaining": "Review complete for route grouping, Firebase owner verification, execution-token middleware, Gmail owner binding and mail evidence/proposal data scope. The current single-owner model is explicit; do not enable additional Firebase UIDs without owner_uid partitioning and per-owner constraints. Newly added route authorization tests await backend CI. Gmail OAuth callback reconnect now shares the atomic sync/disconnect lease; regression test authored. Source review only, no Laravel test execution. Continue browser cookie/session transport and exact-head backend CI. Added browser chat-view cookie lifecycle tests for valid-cookie reuse and malformed-cookie regeneration (commit 95796bd). These tests are authored but not executed; live browser/iframe transport remains unverified. URL-fetch review found the legacy website-data-source logo lookup called a third-party endpoint without bounded timeout/redirect/response controls. The helper now validates host input, calls only the fixed logo host, disables redirects, verifies PNG content and caps response size (implementation commit 775581f; tests commit 181d649). Source-reviewed only; tests not executed.",
         "android_backup_history_validation": {
           "helper_commit": "0bdac9517a3b9b95be78f918c307011086b3ab9c",
           "tests_commit": "0abeba9215bdfd0a75d19c2319504f8e3242b0c0",
@@ -318,6 +318,17 @@
             "A malformed cookie is replaced with a fresh opaque 256-bit session ID and queued for one-year persistence."
           ],
           "verification": "Regression tests authored and source-reviewed. No Laravel/PHPUnit execution or live browser/iframe cookie test yet."
+        },
+        "legacy_logo_lookup": {
+          "implementation_commit": "775581f32130b3e951548f157d5d6ef8ed7faaf5",
+          "test_commit": "181d649a3ac2818dbdc4808ba9bdd8182f65451b",
+          "changes": [
+            "Validates HTTPS website URLs, rejects credentials, IP literals, malformed hostnames and non-default ports before logo lookup.",
+            "Sends only the normalized hostname to the fixed logo provider; no user-supplied path or query is forwarded.",
+            "Adds request/connect timeouts, TLS verification, disabled redirects, PNG content-type/signature checks and a 1 MiB response cap.",
+            "Adds tests for unsafe URLs, provider target, PNG storage, oversized responses and redirect rejection."
+          ],
+          "verification": "Implementation and tests source-reviewed. No PHPUnit execution or exact-head CI run yet."
         }
       }
     },
