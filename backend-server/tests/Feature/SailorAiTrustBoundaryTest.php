@@ -127,7 +127,7 @@ class SailorAiTrustBoundaryTest extends TestCase
         try {
             app(FreeAiRouter::class)->respond('This must not be sent.', 'no_free_provider_test');
             $this->fail('The router should refuse to call an unverified or paid provider.');
-        } catch (\\RuntimeException $error) {
+        } catch (\RuntimeException $error) {
             $this->assertSame(503, $error->getCode());
             $this->assertStringContainsString('No explicitly enabled free AI provider', $error->getMessage());
         }
