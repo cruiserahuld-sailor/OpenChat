@@ -1069,32 +1069,21 @@ public final class MainActivity extends Activity {
                 .setNegativeButton("CLOSE",null).show();
         });
     }
-    private static boolean isAllowedStatus(String value,String[] allowed){
-        for(String status:allowed){if(status.equals(value))return true;}
-        return false;
-    }
-
-    // Local backup exports history newest-first; walk it backwards to validate the
-    // original transition chain without depending on timestamps being unique.
+    // Local backup exports history newest-first. The pure validator walks each
+    // opportunity's events backwards and also verifies timestamp chronology.
     private static boolean hasValidStatusChain(JSONObject item,JSONArray historyItems,String[] allowed){
         String backupId=item.optString("id","");
         String expectedCurrent=item.optString("status","Interested");
-        String previousTo=null;
-        int matched=0;
-        for(int i=historyItems.length()-1;i>=0;i--){
+        java.util.List<BackupStatusValidator.StatusEvent> events=new java.util.ArrayList<>();
+        for(int i=0;i<historyItems.length();i++){
             JSONObject event=historyItems.optJSONObject(i);
-            if(event==null||!backupId.equals(event.optString("opportunity_id","")))continue;
-            String to=event.optString("to_status","");
-            if(!isAllowedStatus(to,allowed))return false;
-            if(matched==0){
-                if(!event.isNull("from_status"))return false;
-            }else{
-                if(event.isNull("from_status")||!previousTo.equals(event.optString("from_status","")))return false;
-            }
-            previousTo=to;
-            matched++;
+            if(event==null)continue;
+            String eventId=event.optString("opportunity_id","");
+            String from=event.isNull("from_status")?null:event.optString("from_status","");
+            events.add(new BackupStatusValidator.StatusEvent(eventId,from,
+                    event.optString("to_status",""),event.optLong("changed_at",0L)));
         }
-        return matched>0&&expectedCurrent.equals(previousTo);
+        return BackupStatusValidator.hasValidStatusChain(backupId,expectedCurrent,events);
     }
 
     private void importBackup(){
@@ -1175,7 +1164,7 @@ public final class MainActivity extends Activity {
                     if(historyItems!=null&&(backupId.isEmpty()||!backupIds.add(backupId)))
                         throw new IllegalArgumentException("Backup contains a missing or duplicate application ID");
                     String itemStatus=item.optString("status","Interested");
-                    if(!isAllowedStatus(itemStatus,allowedHistoryStatuses))
+                    if(!BackupStatusValidator.isAllowedStatus(itemStatus))
                         throw new IllegalArgumentException("Backup contains an invalid application stage");
                     if(historyItems!=null&&!hasValidStatusChain(item,historyItems,allowedHistoryStatuses))
                         throw new IllegalArgumentException("Backup status history is incomplete or inconsistent with the current stage");
@@ -1185,8 +1174,8 @@ public final class MainActivity extends Activity {
                         JSONObject event=historyItems.optJSONObject(i);
                         if(event==null||event.optString("opportunity_id","").trim().isEmpty()
                                 ||!backupIds.contains(event.optString("opportunity_id",""))
-                                ||!isAllowedStatus(event.optString("to_status",""),allowedHistoryStatuses)
-                                ||(!event.isNull("from_status")&&!isAllowedStatus(event.optString("from_status",""),allowedHistoryStatuses))
+                                ||!BackupStatusValidator.isAllowedStatus(event.optString("to_status",""))
+                                ||(!event.isNull("from_status")&&!BackupStatusValidator.isAllowedStatus(event.optString("from_status","")))
                                 ||event.optLong("changed_at",0L)<=0L)
                             throw new IllegalArgumentException("Backup contains invalid or unlinked status history");
                     }
