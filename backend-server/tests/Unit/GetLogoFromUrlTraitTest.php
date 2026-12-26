@@ -34,7 +34,7 @@ class GetLogoFromUrlTraitTest extends TestCase
         $history = [];
         $stack = HandlerStack::create(new MockHandler([]));
         $stack->push(Middleware::history($history));
-        $subject = $this->subject(new Client(['handler' => $stack]));
+        $subject = $this->subject(new Client(['handler' => $stack, 'allow_redirects' => false]));
 
         foreach ([
             'http://careers.example.com',
@@ -62,7 +62,7 @@ class GetLogoFromUrlTraitTest extends TestCase
             ], $png),
         ]));
         $stack->push(Middleware::history($history));
-        $subject = $this->subject(new Client(['handler' => $stack]));
+        $subject = $this->subject(new Client(['handler' => $stack, 'allow_redirects' => false]));
 
         $logo = $subject->getLogo('https://Careers.Example.com/jobs?source=private-data');
 
@@ -86,7 +86,7 @@ class GetLogoFromUrlTraitTest extends TestCase
         $history = [];
         $stack = HandlerStack::create(new MockHandler([$oversized, $redirect]));
         $stack->push(Middleware::history($history));
-        $subject = $this->subject(new Client(['handler' => $stack]));
+        $subject = $this->subject(new Client(['handler' => $stack, 'allow_redirects' => false]));
 
         $this->assertNull($subject->getLogo('https://careers.example.com'));
         $this->assertNull($subject->getLogo('https://jobs.example.com'));
