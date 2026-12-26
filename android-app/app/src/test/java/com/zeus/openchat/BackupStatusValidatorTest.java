@@ -41,6 +41,16 @@ public final class BackupStatusValidatorTest {
                 event("7", null, "Applied", 100L))));
     }
 
+    @Test public void rejectsInvalidFromStatusEvenWhenTransitionLinks() {
+        assertFalse(BackupStatusValidator.hasValidStatusChain("7", "Applied", Arrays.asList(
+                event("7", "Unknown", "Applied", 200L),
+                event("7", null, "Interested", 100L))));
+    }
+
+    @Test public void rejectsEmptyHistory() {
+        assertFalse(BackupStatusValidator.hasValidStatusChain("7", "Applied", Collections.emptyList()));
+    }
+
     @Test public void rejectsInvalidStageAndNonPositiveTimestamp() {
         assertFalse(BackupStatusValidator.hasValidStatusChain("7", "Unknown", Arrays.asList(
                 event("7", null, "Unknown", 100L))));
