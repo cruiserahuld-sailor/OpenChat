@@ -216,11 +216,31 @@ class SailorGmailOAuthController extends Controller
                 return $this->error('Google returned no access token. Try reconnecting Gmail.', 502);
             }
 
+            $listParams = [
+                'maxResults' => 50,
+                'q' => 'newer_than:30d category:primary {application interview assessment offer recruitment recruiter cruise}',
+            ];
+            $resumePageToken = is_string($connection->pending_page_token ?? null)
+                ? $connection->pending_page_token
+                : '';
+            if ($resumePageToken !== '') {
+                $listParams['pageToken'] = $resumePageToken;
+            }
+
             $listResponse = Http::withToken($accessToken)->acceptJson()->timeout(15)->get(
                 'https://gmail.googleapis.com/gmail/v1/users/me/messages',
-                ['maxResults' => 50, 'q' => 'newer_than:30d category:primary {application interview assessment offer recruitment recruiter cruise}']
+                $listParams
             );
             if (!$listResponse->successful()) {
+                // Gmail page tokens can expire. Clearing only the continuation cursor is safe:
+                // the history checkpoint remains unchanged and the next sync restarts idempotently.
+                if ($resumePageToken !== '' && $listResponse->status() === 400) {
+                    DB::table('sailor_gmail_connections')->where('id', $connection->id)->update([
+                        'pending_page_token' => null,
+                        'updated_at' => now(),
+                    ]);
+                    return $this->error('Gmail continuation expired. The next sync will safely restart from the first page.', 409);
+                }
                 return $this->error('Gmail could not list recent messages. No sync checkpoint was advanced.', 502);
             }
 
@@ -309,10 +329,14 @@ class SailorGmailOAuthController extends Controller
                 $scanned++;
             }
 
-            $hasMore = !empty($listResponse->json('nextPageToken'));
-            if ($failed > 0 || $hasMore) {
-                // Do not advance the checkpoint until every result in this bounded page is processed.
-                // Inserted evidence is idempotent, so a retry safely re-reads already stored messages.
+            $nextPageToken = $listResponse->json('nextPageToken');
+            if ($nextPageToken !== null && (!is_string($nextPageToken) || $nextPageToken === '' || strlen($nextPageToken) > 8192)) {
+                return $this->error('Gmail returned an invalid continuation token. The sync checkpoint was preserved.', 502);
+            }
+            $hasMore = is_string($nextPageToken) && $nextPageToken !== '';
+            if ($failed > 0) {
+                // Keep the current page token so a retry reprocesses this page, not a later one.
+                // Already inserted evidence is idempotent.
                 return response()->json([
                     'synced' => true,
                     'mailbox' => $connection->mailbox_email,
@@ -320,8 +344,25 @@ class SailorGmailOAuthController extends Controller
                     'inserted' => $inserted,
                     'failed' => $failed,
                     'partial' => true,
-                    'next_page_available' => $hasMore,
-                    'message' => 'Sync was partial. The previous checkpoint was preserved; retry to process remaining messages safely.',
+                    'next_page_available' => $resumePageToken !== '' || $hasMore,
+                    'message' => 'This page was only partially processed. Its continuation position and the history checkpoint were preserved; retry safely.',
+                ], 200, ['Cache-Control' => 'no-store']);
+            }
+
+            if ($hasMore) {
+                DB::table('sailor_gmail_connections')->where('id', $connection->id)->update([
+                    'pending_page_token' => $nextPageToken,
+                    'updated_at' => now(),
+                ]);
+                return response()->json([
+                    'synced' => true,
+                    'mailbox' => $connection->mailbox_email,
+                    'scanned' => $scanned,
+                    'inserted' => $inserted,
+                    'failed' => 0,
+                    'partial' => true,
+                    'next_page_available' => true,
+                    'message' => 'This page was processed. The next Gmail page is queued for the next sync; the history checkpoint remains unchanged.',
                 ], 200, ['Cache-Control' => 'no-store']);
             }
 
@@ -333,6 +374,7 @@ class SailorGmailOAuthController extends Controller
             DB::table('sailor_gmail_connections')->where('id', $connection->id)->update([
                 'last_history_id' => (string) $profileResponse->json('historyId', $connection->last_history_id),
                 'last_synced_at' => now(),
+                'pending_page_token' => null,
                 'updated_at' => now(),
             ]);
 
