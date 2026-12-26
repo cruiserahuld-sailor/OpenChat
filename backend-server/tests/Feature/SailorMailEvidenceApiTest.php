@@ -177,6 +177,28 @@ class SailorMailEvidenceApiTest extends TestCase
         $this->postJson('/api/sailor/v1/mail/proposals/' . $proposalId . '/reject')->assertStatus(409);
     }
 
+    public function test_private_mail_routes_reject_missing_and_incorrect_execution_tokens(): void
+    {
+        $this->withoutHeader('Authorization');
+
+        $this->getJson('/api/sailor/v1/mail/evidence')->assertUnauthorized();
+        $this->getJson('/api/sailor/v1/mail/proposals')->assertUnauthorized();
+        $this->postJson('/api/sailor/v1/mail/evidence', [
+            'external_message_id' => 'unauthorized-message',
+        ])->assertUnauthorized();
+
+        $this->withHeader('Authorization', 'Bearer incorrect-execution-token')
+            ->postJson('/api/sailor/v1/mail/proposals/' . (string) Str::uuid() . '/approve')
+            ->assertUnauthorized();
+
+        $this->withHeader('Authorization', 'Bearer incorrect-execution-token')
+            ->postJson('/api/sailor/v1/mail/proposals/' . (string) Str::uuid() . '/reject')
+            ->assertUnauthorized();
+
+        $this->assertDatabaseCount('sailor_mail_evidence', 0);
+        $this->assertDatabaseCount('sailor_mail_proposals', 0);
+    }
+
     public function test_mail_endpoints_reject_unsupported_provider_and_invalid_proposal(): void
     {
         $this->postJson('/api/sailor/v1/mail/evidence', [
