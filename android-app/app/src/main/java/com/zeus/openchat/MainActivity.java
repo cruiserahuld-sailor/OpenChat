@@ -1235,11 +1235,20 @@ public final class MainActivity extends Activity {
                     String company=item.getString("company").trim();
                     String role=item.getString("role").trim();
                     String location=item.optString("location","").trim();
+                    String sourceUrl=item.optString("source_url","").trim();
                     Cursor existing=database.rawQuery(
-                        "SELECT 1 FROM opportunities WHERE lower(company)=lower(?) AND lower(role)=lower(?) AND lower(location)=lower(?) LIMIT 1",
+                        "SELECT source_url FROM opportunities WHERE lower(trim(company))=lower(trim(?)) AND lower(trim(role))=lower(trim(?)) AND lower(trim(location))=lower(trim(?))",
                         new String[]{company,role,location});
-                    boolean found=existing.moveToFirst();
-                    existing.close();
+                    boolean found=false;
+                    try{
+                        while(existing.moveToNext()){
+                            String existingSource=existing.isNull(0)?"":existing.getString(0);
+                            if(BackupStatusValidator.sameOpportunitySource(sourceUrl,existingSource)){
+                                found=true;
+                                break;
+                            }
+                        }
+                    }finally{existing.close();}
                     if(found) continue;
                     ContentValues values=new ContentValues();
                     values.put("company",company);
